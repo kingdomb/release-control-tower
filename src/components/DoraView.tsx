@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import { DAY, formatDuration, formatShort, HOUR } from '../domain/time';
-import { change, inRange, outcomes, QUICK_RESTORE_HOURS, summarize, weekly, type DoraSummary, type MetricKey } from '../dora/metrics';
-import { BASELINE_WEEKS, mockDora, TRACKED_WEEKS } from '../dora/mock';
+import type { Dataset, DoraBaseline } from '../domain/types';
+import { change, QUICK_RESTORE_HOURS, type DoraSummary, type MetricKey, type Outcomes } from '../dora/metrics';
 import { CHART } from '../dora/palette';
+import { doraReport } from '../dora/report';
 import { BarChart, PieChart, type Bar, type Slice } from './DoraCharts';
 
 interface Props {
+  ds: Dataset;
+  timeZone: string;
+  /** True while the synthetic demo is loaded: the deployment history is then invented. */
+  isDemo: boolean;
+  onCommit: (dataset: Dataset, label: string) => void;
   onClose: () => void;
 }
 
@@ -24,7 +30,7 @@ interface MetricDef {
   text: (v: number | null) => string;
 }
 
-const hours = (v: number | null) => (v === null ? 'none to measure' : formatDuration(v * HOUR));
+const hours = (v: number | null) => (v === null ? 'Not recorded' : formatDuration(v * HOUR));
 
 const METRICS: MetricDef[] = [
   {
@@ -32,19 +38,19 @@ const METRICS: MetricDef[] = [
     name: 'Deployment Frequency',
     short: 'Frequency',
     measures: 'How often changes reach production. A measure of speed.',
-    how: 'Production deployments in the period, divided by the number of weeks.',
+    how: 'Completed Production releases in the period, divided by the number of weeks.',
     better: 'Higher',
     unit: 'Deployments in the week',
     plot: (v) => v,
     axis: (v) => String(v),
-    text: (v) => (v === null ? 'none' : `${v.toFixed(1)} per week`),
+    text: (v) => (v === null ? 'None' : `${v.toFixed(1)} per week`),
   },
   {
     key: 'leadTime',
     name: 'Lead Time for Changes',
     short: 'Lead time',
     measures: 'How long a change waits between being written and running in production. A measure of speed.',
-    how: 'Time from first commit to production for each deployment; the middle value (median).',
+    how: 'Time from "Work began" to the end of the release; the middle value (median) of those recorded.',
     better: 'Lower',
     unit: 'Median lead time, in days',
     plot: (v) => v / 24,
@@ -56,7 +62,7 @@ const METRICS: MetricDef[] = [
     name: 'Mean Time to Recovery (MTTR)',
     short: 'MTTR',
     measures: 'How long service takes to come back after a deployment breaks it. A measure of stability.',
-    how: 'Time from failure to service restored, averaged over the failed deployments.',
+    how: 'Time from the end of a failed release to "Service restored", averaged over the failures.',
     better: 'Lower',
     unit: 'Mean time to recovery, in hours',
     plot: (v) => v,
@@ -68,12 +74,12 @@ const METRICS: MetricDef[] = [
     name: 'Change Failure Rate',
     short: 'Failure rate',
     measures: 'How many deployments cause a failure in production. A measure of stability.',
-    how: 'Failed deployments divided by all deployments.',
+    how: 'Releases marked "caused a failure" divided by all completed Production releases.',
     better: 'Lower',
     unit: 'Deployments that failed, %',
     plot: (v) => v * 100,
     axis: (v) => `${v}%`,
-    text: (v) => (v === null ? 'none to measure' : `${Math.round(v * 100)}%`),
+    text: (v) => (v === null ? 'Not recorded' : `${Math.round(v * 100)}%`),
   },
 ];
 
@@ -81,54 +87,36 @@ const VERDICT = {
   better: { word: 'Better', arrow: '▲', tone: 'text-go' },
   worse: { word: 'Worse', arrow: '▼', tone: 'text-alert' },
   same: { word: 'No change', arrow: '■', tone: 'text-ink-soft' },
-  unknown: { word: 'Not comparable', arrow: '', tone: 'text-ink-soft' },
+  unknown: { word: '', arrow: '', tone: 'text-ink-soft' },
 };
 
 /** Weeks begin Monday 00:00 UTC, so their dates are written in UTC to stay on the Monday. */
 const dateOnly = (ms: number) => formatShort(ms, 'UTC').replace(/, \d\d:\d\d$/, '');
+const range = (from: number, to: number) => `${dateOnly(from)} – ${dateOnly(to - DAY)}`;
+
+const slices = (o: Outcomes): Slice[] => [
+  { name: 'Succeeded', value: o.succeeded, color: CHART.good },
+  { name: `Failed, restored within ${QUICK_RESTORE_HOURS} hours`, value: o.failedQuick, color: CHART.warn },
+  { name: `Failed, took longer than ${QUICK_RESTORE_HOURS} hours`, value: o.failedSlow, color: CHART.bad },
+];
 
 /**
- * DORA metrics: the four measures of release speed and stability, for a baseline period and
- * the period tracked since. The deployment history is mock data (see src/dora/mock.ts).
+ * DORA metrics: the four measures of release speed and stability, tracked against a baseline.
+ * Deployments are the completed Production releases on the calendar plus any recorded history.
  */
-export function DoraView({ onClose }: Props) {
-  const data = useMemo(() => mockDora(), []);
+export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
+  const report = useMemo(() => doraReport(ds, timeZone, Date.now()), [ds, timeZone]);
   const [metric, setMetric] = useState<MetricKey>('frequency');
-
-  const view = useMemo(() => {
-    const before = inRange(data.deployments, data.baselineStart, data.trackedStart);
-    const since = inRange(data.deployments, data.trackedStart, data.end);
-    return {
-      before,
-      since,
-      baseline: summarize(before, BASELINE_WEEKS),
-      tracked: summarize(since, TRACKED_WEEKS),
-      weeks: weekly(data.deployments, data.baselineStart, BASELINE_WEEKS + TRACKED_WEEKS),
-    };
-  }, [data]);
+  const { tracked, baseline } = report;
 
   const def = METRICS.find((m) => m.key === metric)!;
-  // The week bars show that week's own figure; for frequency that is its count of deployments.
+  // A week's bar shows that week's own figure; for frequency that is its count of deployments.
   const weekText = (m: MetricDef, w: DoraSummary) => (m.key === 'frequency' ? `${w.deployments} deployment${w.deployments === 1 ? '' : 's'}` : m.text(w[m.key]));
-  const bars: Bar[] = view.weeks.map((w, i) => {
+  const bars: Bar[] = report.weeks.map((w) => {
     const raw = w[metric];
-    return {
-      label: dateOnly(w.start).replace(/^\w+ /, ''),
-      value: raw === null ? null : def.plot(raw),
-      text: weekText(def, w),
-      group: i < BASELINE_WEEKS ? 'baseline' : 'tracked',
-    };
+    return { label: dateOnly(w.start).replace(/^\w+ /, ''), value: raw === null ? null : def.plot(raw), text: weekText(def, w), group: w.period };
   });
-  const baselineValue = view.baseline[metric];
-  const pie = (deps: typeof view.before): Slice[] => {
-    const o = outcomes(deps);
-    return [
-      { name: 'Succeeded', value: o.succeeded, color: CHART.good },
-      { name: `Failed, restored within ${QUICK_RESTORE_HOURS} hours`, value: o.failedQuick, color: CHART.warn },
-      { name: `Failed, took longer than ${QUICK_RESTORE_HOURS} hours`, value: o.failedSlow, color: CHART.bad },
-    ];
-  };
-  const range = (from: number, to: number) => `${dateOnly(from)} – ${dateOnly(to - DAY)}`;
+  const baselineValue = baseline?.summary[metric] ?? null;
 
   return (
     <div className="min-h-dvh bg-white">
@@ -146,25 +134,58 @@ export function DoraView({ onClose }: Props) {
       <article className="mx-auto max-w-5xl px-4 py-6 print:px-0 print:py-0">
         <header className="border-b-2 border-ink pb-3">
           <h1 className="font-cond text-3xl font-semibold">DORA metrics</h1>
-          <p className="text-lg">Release velocity and stability: before and since.</p>
+          <p className="text-lg">Release velocity and stability, against your baseline.</p>
         </header>
 
-        <p className="mt-4 rounded border border-amber/50 bg-amber-tint p-3 text-sm" role="note">
-          <strong>Mock data.</strong> Every number on this page is invented sample data that shows what improvement looks like. It is not read from
-          your schedule and does not change when you edit releases.
-        </p>
+        {isDemo ? (
+          <p className="mt-4 rounded border border-amber/50 bg-amber-tint p-3 text-sm" role="note">
+            <strong>Demo data.</strong> This deployment history is invented, like the rest of the demo, to show what improvement looks like. Choose{' '}
+            <strong>Go live</strong> in the banner on the calendar to clear it and track your own.
+          </p>
+        ) : (
+          <p className="mt-4 rounded border border-rule bg-console p-3 text-sm" role="note">
+            <strong>Live data.</strong> Worked out from {report.deployments.length} deployment{report.deployments.length === 1 ? '' : 's'}: every
+            Production release whose status is Completed{ds.deployments.length ? `, plus ${ds.deployments.length} from imported history` : ''}.
+          </p>
+        )}
+
+        {!tracked && (
+          <section className="mt-4 rounded border border-dashed border-rule p-4 text-sm" aria-labelledby="dora-start">
+            <h2 id="dora-start" className="font-cond text-xl font-semibold">
+              Nothing to measure yet
+            </h2>
+            <p className="mt-1">Each deployment is recorded on the calendar, on the release itself:</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-6">
+              <li>Open a Production release once it has run.</li>
+              <li>
+                Set <strong>Status</strong> to Completed.
+              </li>
+              <li>
+                Under <strong>How it went</strong>, say when work began, whether it caused a failure, and when service was restored.
+              </li>
+              <li>Preview and save. It is counted here straight away.</li>
+            </ol>
+            <p className="mt-2">Enter your starting figures under “Baseline settings” below to have something to compare against.</p>
+          </section>
+        )}
 
         <dl className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div>
             <dt className="inline font-semibold">Baseline: </dt>
             <dd className="inline">
-              {BASELINE_WEEKS} weeks, {range(data.baselineStart, data.trackedStart)}. Before releases were planned on a shared calendar.
+              {!baseline
+                ? 'Not set.'
+                : baseline.source === 'entered'
+                  ? 'The figures you entered.'
+                  : `${baseline.weeks} week${baseline.weeks === 1 ? '' : 's'} of history, ${range(baseline.from, baseline.to)}, before tracking began.`}
             </dd>
           </div>
           <div>
             <dt className="inline font-semibold">Tracked: </dt>
             <dd className="inline">
-              {TRACKED_WEEKS} weeks, {range(data.trackedStart, data.end)}. Since tracking began.
+              {tracked
+                ? `${tracked.weeks} week${tracked.weeks === 1 ? '' : 's'}, ${range(tracked.from, tracked.to)}, ${tracked.summary.deployments} deployment${tracked.summary.deployments === 1 ? '' : 's'}.`
+                : 'No deployments recorded yet.'}
             </dd>
           </div>
         </dl>
@@ -175,22 +196,26 @@ export function DoraView({ onClose }: Props) {
           </h2>
           <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {METRICS.map((m) => {
-              const c = change(m.key, view.baseline[m.key], view.tracked[m.key]);
+              const now = tracked ? tracked.summary[m.key] : null;
+              const was = baseline ? baseline.summary[m.key] : null;
+              const c = change(m.key, was, now);
               const v = VERDICT[c.verdict];
               return (
                 <li key={m.key} className="rounded border border-rule p-3" data-metric={m.key}>
                   <h3 className="text-sm font-semibold">{m.name}</h3>
-                  <p className="mt-1 font-cond text-3xl font-semibold leading-tight">{m.text(view.tracked[m.key])}</p>
-                  <p className="text-sm text-ink-soft">Baseline: {m.text(view.baseline[m.key])}</p>
-                  <p className={`mt-1 text-sm font-semibold ${v.tone}`}>
-                    {v.arrow && <span aria-hidden="true">{v.arrow} </span>}
-                    {v.word}
-                    {c.ratio !== null && c.verdict !== 'same' && (
-                      <span>
-                        : {c.ratio > 0 ? 'up' : 'down'} {Math.abs(Math.round(c.ratio * 100))}%
-                      </span>
-                    )}
-                  </p>
+                  <p className="mt-1 font-cond text-3xl font-semibold leading-tight">{tracked ? m.text(now) : 'No data yet'}</p>
+                  <p className="text-sm text-ink-soft">Baseline: {baseline ? m.text(was) : 'not set'}</p>
+                  {v.word && (
+                    <p className={`mt-1 text-sm font-semibold ${v.tone}`}>
+                      {v.arrow && <span aria-hidden="true">{v.arrow} </span>}
+                      {v.word}
+                      {c.ratio !== null && c.verdict !== 'same' && (
+                        <span>
+                          : {c.ratio > 0 ? 'up' : 'down'} {Math.abs(Math.round(c.ratio * 100))}%
+                        </span>
+                      )}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-ink-soft">{m.better} is better.</p>
                 </li>
               );
@@ -198,47 +223,56 @@ export function DoraView({ onClose }: Props) {
           </ul>
         </section>
 
-        <section className="mt-8" aria-labelledby="dora-trend">
-          <h2 id="dora-trend" className="font-cond text-xl font-semibold">
-            Week by week
-          </h2>
-          <div role="group" aria-label="Metric to chart" className="no-print mt-2 flex flex-wrap gap-1">
-            {METRICS.map((m) => (
-              <button key={m.key} type="button" className="btn" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
-                {m.short}
-              </button>
-            ))}
-          </div>
-          <h3 className="mt-3 text-sm font-semibold">
-            {def.name}, by week <span className="font-normal text-ink-soft">({def.better.toLowerCase()} is better)</span>
-          </h3>
-          <div className="mt-1">
-            <BarChart
-              title={`${def.name} by week`}
-              unit={def.unit}
-              bars={bars}
-              reference={baselineValue === null ? null : { value: def.plot(baselineValue), text: def.text(baselineValue) }}
-              format={def.axis}
-            />
-          </div>
-        </section>
+        <BaselineSettings key={JSON.stringify(ds.dora)} ds={ds} hasHistory={baseline?.source === 'history'} onCommit={onCommit} />
 
-        <section className="mt-8" aria-labelledby="dora-outcomes">
-          <h2 id="dora-outcomes" className="font-cond text-xl font-semibold">
-            How deployments turned out
-          </h2>
-          <p className="text-sm text-ink-soft">Each pie is every production deployment in the period.</p>
-          <div className="mt-3 grid gap-6 md:grid-cols-2">
-            <div>
-              <h3 className="text-sm font-semibold">Baseline</h3>
-              <PieChart title="Deployment outcomes in the baseline period" slices={pie(view.before)} />
+        {bars.length > 0 && (
+          <section className="mt-8" aria-labelledby="dora-trend">
+            <h2 id="dora-trend" className="font-cond text-xl font-semibold">
+              Week by week
+            </h2>
+            <div role="group" aria-label="Metric to chart" className="no-print mt-2 flex flex-wrap gap-1">
+              {METRICS.map((m) => (
+                <button key={m.key} type="button" className="btn" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
+                  {m.short}
+                </button>
+              ))}
             </div>
-            <div>
-              <h3 className="text-sm font-semibold">Tracked</h3>
-              <PieChart title="Deployment outcomes in the tracked period" slices={pie(view.since)} />
+            <h3 className="mt-3 text-sm font-semibold">
+              {def.name}, by week <span className="font-normal text-ink-soft">({def.better.toLowerCase()} is better)</span>
+            </h3>
+            <div className="mt-1">
+              <BarChart
+                title={`${def.name} by week`}
+                unit={def.unit}
+                bars={bars}
+                reference={baselineValue === null ? null : { value: def.plot(baselineValue), text: def.text(baselineValue) }}
+                format={def.axis}
+                whole={metric === 'frequency'}
+              />
             </div>
-          </div>
-        </section>
+          </section>
+        )}
+
+        {tracked && (
+          <section className="mt-8" aria-labelledby="dora-outcomes">
+            <h2 id="dora-outcomes" className="font-cond text-xl font-semibold">
+              How deployments turned out
+            </h2>
+            <p className="text-sm text-ink-soft">Each pie is every production deployment in the period.</p>
+            <div className="mt-3 grid gap-6 md:grid-cols-2">
+              {baseline?.source === 'history' && (
+                <div>
+                  <h3 className="text-sm font-semibold">Baseline</h3>
+                  <PieChart title="Deployment outcomes in the baseline period" slices={slices(baseline.outcomes)} />
+                </div>
+              )}
+              <div>
+                <h3 className="text-sm font-semibold">Tracked</h3>
+                <PieChart title="Deployment outcomes in the tracked period" slices={slices(tracked.outcomes)} />
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="mt-8" aria-labelledby="dora-defs">
           <h2 id="dora-defs" className="font-cond text-xl font-semibold">
@@ -268,38 +302,131 @@ export function DoraView({ onClose }: Props) {
           </div>
         </section>
 
-        <details className="mt-8">
-          <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-cond text-xl font-semibold">Weekly figures as a table</summary>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[44rem] border-collapse text-left text-sm tabular-nums">
-              <thead>
-                <tr className="border-b-2 border-ink">
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Week beginning</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Period</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Deployments</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Median lead time</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Failed</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Failure rate</th>
-                  <th scope="col" className="py-1.5 font-semibold">MTTR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.weeks.map((w, i) => (
-                  <tr key={w.start} className="border-b border-rule">
-                    <th scope="row" className="py-1 pr-3 font-normal">{dateOnly(w.start)}</th>
-                    <td className="py-1 pr-3">{i < BASELINE_WEEKS ? 'Baseline' : 'Tracked'}</td>
-                    <td className="py-1 pr-3">{w.deployments}</td>
-                    <td className="py-1 pr-3">{METRICS[1]!.text(w.leadTime)}</td>
-                    <td className="py-1 pr-3">{w.failed}</td>
-                    <td className="py-1 pr-3">{METRICS[3]!.text(w.failureRate)}</td>
-                    <td className="py-1">{METRICS[2]!.text(w.mttr)}</td>
+        {report.weeks.length > 0 && (
+          <details className="mt-8">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-cond text-xl font-semibold">Weekly figures as a table</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[44rem] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b-2 border-ink">
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Week beginning</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Period</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Deployments</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Median lead time</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Failed</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Failure rate</th>
+                    <th scope="col" className="py-1.5 font-semibold">MTTR</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
+                </thead>
+                <tbody>
+                  {report.weeks.map((w) => (
+                    <tr key={w.start} className="border-b border-rule">
+                      <th scope="row" className="py-1 pr-3 font-normal">{dateOnly(w.start)}</th>
+                      <td className="py-1 pr-3">{w.period === 'baseline' ? 'Baseline' : 'Tracked'}</td>
+                      <td className="py-1 pr-3">{w.deployments}</td>
+                      <td className="py-1 pr-3">{w.deployments ? METRICS[1]!.text(w.leadTime) : '–'}</td>
+                      <td className="py-1 pr-3">{w.failed}</td>
+                      <td className="py-1 pr-3">{w.deployments ? METRICS[3]!.text(w.failureRate) : '–'}</td>
+                      <td className="py-1">{w.failed ? METRICS[2]!.text(w.mttr) : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
       </article>
     </div>
+  );
+}
+
+interface Fields {
+  start: string;
+  frequency: string;
+  leadDays: string;
+  failurePct: string;
+  mttrHours: string;
+}
+
+const toFields = (ds: Dataset): Fields => {
+  const b = ds.dora.baseline;
+  return {
+    start: ds.dora.trackingStart ? ds.dora.trackingStart.slice(0, 10) : '',
+    frequency: b ? String(b.frequency) : '',
+    leadDays: b ? String(Math.round((b.leadTimeHours / 24) * 100) / 100) : '',
+    failurePct: b ? String(Math.round(b.failureRate * 1000) / 10) : '',
+    mttrHours: b ? String(b.mttrHours) : '',
+  };
+};
+
+/** Where the comparison comes from: a date tracking began, and optionally the figures from before it. */
+function BaselineSettings({ ds, hasHistory, onCommit }: { ds: Dataset; hasHistory: boolean; onCommit: Props['onCommit'] }) {
+  const [f, setF] = useState<Fields>(() => toFields(ds));
+  const set = (patch: Partial<Fields>) => setF({ ...f, ...patch });
+  const nums = [f.frequency, f.leadDays, f.failurePct, f.mttrHours].map((v) => (v.trim() === '' ? null : Number(v)));
+  const filled = nums.filter((n) => n !== null).length;
+  const valid = nums.every((n) => n === null || (Number.isFinite(n) && n >= 0)) && (nums[2] === null || nums[2]! <= 100);
+  // All four figures, or none: a half-entered baseline would compare some tiles and not others.
+  const ok = valid && (filled === 0 || filled === 4);
+
+  const save = () => {
+    const baseline: DoraBaseline | null =
+      filled === 4 ? { frequency: nums[0]!, leadTimeHours: nums[1]! * 24, failureRate: nums[2]! / 100, mttrHours: nums[3]! } : null;
+    onCommit({ ...ds, dora: { trackingStart: f.start ? new Date(`${f.start}T00:00:00Z`).toISOString() : null, baseline } }, 'Change DORA baseline settings');
+  };
+
+  return (
+    <details className="no-print mt-6 rounded border border-rule" open={!ds.dora.baseline && !hasHistory}>
+      <summary className="flex min-h-[44px] cursor-pointer items-center px-3 font-cond text-lg font-semibold">Baseline settings</summary>
+      <form
+        className="border-t border-rule p-3 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) save();
+        }}
+      >
+        <p className="max-w-prose text-ink-soft">
+          The baseline is what the tracked figures are compared with. Enter the figures from before you began, if you know them.
+          {hasHistory ? ' Leave them blank to use the deployment history from before the tracking date instead.' : ''}
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label className="label" htmlFor="dora-start-date">
+              Tracking began on
+            </label>
+            <input id="dora-start-date" type="date" className="field" value={f.start} onChange={(e) => set({ start: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="dora-b-frequency">
+              Deployments per week
+            </label>
+            <input id="dora-b-frequency" inputMode="decimal" className="field" value={f.frequency} onChange={(e) => set({ frequency: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="dora-b-lead">
+              Lead time, in days
+            </label>
+            <input id="dora-b-lead" inputMode="decimal" className="field" value={f.leadDays} onChange={(e) => set({ leadDays: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="dora-b-failure">
+              Failure rate, %
+            </label>
+            <input id="dora-b-failure" inputMode="decimal" className="field" value={f.failurePct} onChange={(e) => set({ failurePct: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="dora-b-mttr">
+              Time to recovery, in hours
+            </label>
+            <input id="dora-b-mttr" inputMode="decimal" className="field" value={f.mttrHours} onChange={(e) => set({ mttrHours: e.target.value })} />
+          </div>
+        </div>
+        {!ok && <p className="mt-2 text-alert">Fill in all four figures with numbers (failure rate from 0 to 100), or leave all four blank.</p>}
+        <p className="mt-2 text-xs text-ink-soft">Leave the date blank to track every deployment you record.</p>
+        <button type="submit" className="btn btn-primary mt-3" disabled={!ok}>
+          Save baseline settings
+        </button>
+      </form>
+    </details>
   );
 }

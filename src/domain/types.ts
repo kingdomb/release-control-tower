@@ -50,6 +50,51 @@ export interface Release extends Timed {
   configItemIds?: Id[];
   /** The milestone this release must be finished for, if any. */
   milestoneId?: Id;
+  /**
+   * How it went, recorded once the release is completed. A completed Production release counts
+   * as a deployment in the DORA metrics.
+   */
+  /** When work on the change began (first commit). Lead time runs from here to the release's end. */
+  workStartedAt?: string;
+  /** It caused a failure in production. */
+  failed?: boolean;
+  /** When service was restored after that failure. */
+  restoredAt?: string;
+}
+
+/**
+ * One production deployment, for the DORA metrics. Completed Production releases become these
+ * automatically; `Dataset.deployments` holds history from elsewhere (an import, or the demo).
+ */
+export interface Deployment {
+  id: Id;
+  /** When it reached production. ISO 8601 instant. */
+  at: string;
+  /** Hours from the first commit of the change to production; null when not recorded. */
+  leadTimeHours: number | null;
+  /** It caused a failure in production (an incident, a rollback, or a hotfix). */
+  failed: boolean;
+  /** Hours until service was restored. Missing while a failure is unresolved or unrecorded. */
+  restoreHours?: number;
+}
+
+/** Figures typed in by the user for the time before tracking began. */
+export interface DoraBaseline {
+  /** Deployments per week. */
+  frequency: number;
+  /** Median hours from commit to production. */
+  leadTimeHours: number;
+  /** 0-1. */
+  failureRate: number;
+  /** Mean hours to restore service. */
+  mttrHours: number;
+}
+
+export interface DoraSettings {
+  /** Deployments before this instant are the baseline; from it on they are tracked. Null = track everything. */
+  trackingStart: string | null;
+  /** Entered baseline. When set it is used instead of the history before `trackingStart`. */
+  baseline: DoraBaseline | null;
 }
 
 /**
@@ -145,6 +190,9 @@ export interface Dataset {
   bookings: EnvironmentBooking[];
   changeRequests: ChangeRequest[];
   milestones: Milestone[];
+  /** Deployment history that does not come from releases on the calendar. */
+  deployments: Deployment[];
+  dora: DoraSettings;
 }
 
 export const emptyDataset = (): Dataset => ({
@@ -158,4 +206,6 @@ export const emptyDataset = (): Dataset => ({
   bookings: [],
   changeRequests: [],
   milestones: [],
+  deployments: [],
+  dora: { trackingStart: null, baseline: null },
 });

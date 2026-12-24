@@ -17,6 +17,18 @@ describe('stored data migration', () => {
     expect(out.dataset.teams).toEqual([{ id: 't', name: 'Team' }]);
   });
 
+  it('gives a version 2 schedule empty deployment history and DORA settings', () => {
+    const { deployments, dora, ...dataset } = emptyDataset();
+    void deployments;
+    void dora;
+    const out = migrate({ version: 2, dataset: { ...dataset, milestones: [{ id: 'm', name: 'M', dueAt: '2026-10-07T00:00:00.000Z' }] }, isDemo: false })!;
+    expect(out.version).toBe(SCHEMA_VERSION);
+    expect(out.dataset.deployments).toEqual([]);
+    expect(out.dataset.dora).toEqual({ trackingStart: null, baseline: null });
+    expect(out.dataset.milestones).toHaveLength(1);
+    expect(migrate({ version: 2, dataset, isDemo: true })).toBeNull();
+  });
+
   it('drops version 1 demo data so the current demo is generated', () => {
     expect(migrate(v1(true))).toBeNull();
   });

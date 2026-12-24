@@ -34,4 +34,5 @@ release pull request description.
 - [ ] Live site loads at https://kingdomb.github.io/release-control-tower/ on desktop and phone
 - [ ] Demo banner visible; eight conflicts shown on the seed data
 - [ ] Import the CSV template; `.ics` export downloads
+- [ ] Go live, add a release, mark it Completed, and see it counted on the DORA page
 - [ ] If anything fails: follow the [rollback runbook](ROLLBACK-RUNBOOK.md)

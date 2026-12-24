@@ -7,7 +7,7 @@ test('DORA metrics: four tiles against baseline, a bar graph per metric, and two
   await open(page);
   await page.getByRole('button', { name: 'DORA metrics' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'DORA metrics' })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('Mock data.');
+  await expect(page.getByRole('note').first()).toContainText('Demo data.');
 
   // All four metrics, each with a tracked figure, its baseline, and a verdict.
   const tiles = page.locator('[data-metric]');
@@ -30,6 +30,7 @@ test('DORA metrics: four tiles against baseline, a bar graph per metric, and two
   await page.getByRole('group', { name: 'Metric to chart' }).getByRole('button', { name: 'Frequency' }).click();
 
   // Hovering a bar shows that week's figure.
+  await bars.scrollIntoViewIfNeeded();
   const box = (await bars.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.5);
   await expect(page.getByText(/Tracked · week of/)).toBeVisible();

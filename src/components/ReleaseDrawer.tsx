@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { removeRelease } from '../data/edit';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
 import { formatDuration, formatShort, isValidTimed, toInterval } from '../domain/time';
 import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus } from '../domain/types';
@@ -53,6 +54,10 @@ function applyForm(ds: Dataset, f: Form): Dataset {
   const hasCr = ds.changeRequests.some((c) => c.releaseId === f.release.id);
   const release = { ...f.release };
   if (!release.milestoneId) delete release.milestoneId;
+  // How it went only means something once the release has run.
+  if (release.status !== 'completed' || !release.workStartedAt) delete release.workStartedAt;
+  if (release.status !== 'completed' || !release.failed) delete release.failed;
+  if (!release.failed || !release.restoredAt) delete release.restoredAt;
   return {
     ...ds,
     releases: ds.releases.map((r) => (r.id === release.id ? release : r)),
@@ -109,6 +114,12 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
     onClose();
   };
   const title = (id: Id) => ds.releases.find((x) => x.id === id)?.title ?? id;
+  const isProd = ds.environments.find((x) => x.id === r.environmentId)?.kind === 'prod';
+  const remove = () => {
+    store.setDraft(null);
+    store.commit(removeRelease(store.dataset, releaseId), `Delete "${r.title}"`);
+    onClose();
+  };
   const linkable = ds.releases
     .filter((x) => x.id !== releaseId && x.status !== 'cancelled' && !form.waitsFor.includes(x.id))
     .sort((a, b) => toInterval(a, tz).start - toInterval(b, tz).start);
@@ -275,6 +286,57 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
             </div>
           </fieldset>
 
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="mb-2 font-cond text-lg font-semibold">How it went</legend>
+            {r.status !== 'completed' ? (
+              <p className="text-sm text-ink-soft sm:col-span-2">
+                Once it has run, set Status to Completed to record how it went. Completed Production releases are what the DORA metrics count.
+              </p>
+            ) : (
+              <>
+                {!isProd && <p className="text-sm text-ink-soft sm:col-span-2">Only Production releases count toward the DORA metrics.</p>}
+                <div className="sm:col-span-2">
+                  <label className="label" htmlFor="f-work">
+                    Work began (first commit)
+                  </label>
+                  <input
+                    id="f-work"
+                    type="datetime-local"
+                    className="field"
+                    value={r.workStartedAt ? toLocalInput(r.workStartedAt) : ''}
+                    aria-describedby="f-work-hint"
+                    onChange={(e) => set({ workStartedAt: e.target.value ? fromLocalInput(e.target.value) : undefined })}
+                  />
+                  <p id="f-work-hint" className="mt-0.5 text-xs text-ink-soft">
+                    Lead time is measured from here to when the release finished.
+                  </p>
+                </div>
+                <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2">
+                  <input type="checkbox" className="h-5 w-5" checked={!!r.failed} onChange={(e) => set({ failed: e.target.checked || undefined })} />
+                  It caused a failure in production (an incident, a rollback or a hotfix)
+                </label>
+                {r.failed && (
+                  <div className="sm:col-span-2">
+                    <label className="label" htmlFor="f-restored">
+                      Service restored
+                    </label>
+                    <input
+                      id="f-restored"
+                      type="datetime-local"
+                      className="field"
+                      value={r.restoredAt ? toLocalInput(r.restoredAt) : ''}
+                      aria-describedby="f-restored-hint"
+                      onChange={(e) => set({ restoredAt: e.target.value ? fromLocalInput(e.target.value) : undefined })}
+                    />
+                    <p id="f-restored-hint" className="mt-0.5 text-xs text-ink-soft">
+                      Time to recovery is measured from when the release finished to here. Leave it blank while the failure is still open.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </fieldset>
+
           <fieldset className="space-y-3">
             <legend className="mb-2 font-cond text-lg font-semibold">Change request</legend>
             {missing.length > 0 && (
@@ -413,6 +475,9 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
               </button>
               <button type="button" className="btn" onClick={onClose}>
                 Close
+              </button>
+              <button type="button" className="btn btn-danger ml-auto" onClick={remove}>
+                Delete release
               </button>
             </div>
             {previewed !== formKey && <p className="mt-1 text-xs text-ink-soft">Preview the impact to enable saving.</p>}
