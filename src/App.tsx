@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { CabAgendaView } from './components/CabAgendaView';
 import { ConflictPanel } from './components/ConflictPanel';
 import { DemoBanner } from './components/DemoBanner';
+import { DoraView } from './components/DoraView';
 import { ExportDialog } from './components/ExportDialog';
 import { GuideView } from './components/GuideView';
 import { Header, type HeaderAction } from './components/Header';
@@ -76,6 +77,7 @@ export default function App() {
   const [dialog, setDialog] = useState<'import' | 'export' | 'milestones' | null>(null);
   const [cabOpen, setCabOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [doraOpen, setDoraOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlay(panelOpen, () => setPanelOpen(false), panelRef);
@@ -142,6 +144,7 @@ export default function App() {
     { id: 'export', label: 'Export .ics', onClick: () => setDialog('export'), disabled: !committed.releases.length },
     { id: 'cab', label: 'CAB agenda', onClick: () => setCabOpen(true), disabled: !committed.releases.length },
     { id: 'milestones', label: 'Milestones', onClick: () => setDialog('milestones') },
+    { id: 'dora', label: 'DORA metrics', onClick: () => setDoraOpen(true) },
     { id: 'guide', label: 'User guide', onClick: () => setGuideOpen(true) },
     { id: 'demo', label: 'Load demo data', onClick: store.loadDemo },
     { id: 'clear', label: 'Clear all data', onClick: store.clearAll, tone: 'danger', disabled: !committed.releases.length },
@@ -149,6 +152,10 @@ export default function App() {
 
   if (!store.loaded) {
     return <p className="p-6 text-sm text-ink-soft">Loading schedule…</p>;
+  }
+
+  if (doraOpen) {
+    return <DoraView onClose={() => setDoraOpen(false)} />;
   }
 
   if (guideOpen) {

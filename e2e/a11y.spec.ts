@@ -70,6 +70,9 @@ test.describe('axe accessibility (WCAG 2.2 AA rules)', () => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'User guide' }).click();
     await check(page, 'guide');
+    await page.getByRole('button', { name: 'Back to calendar' }).click();
+    await page.getByRole('button', { name: 'DORA metrics' }).click();
+    await check(page, 'dora');
   });
 
   test('phone: agenda list, menu, conflict sheet', async ({ page }) => {
