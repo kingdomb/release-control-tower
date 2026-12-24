@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
-import { isValidTimed } from '../domain/time';
+import { formatDuration, formatShort, isValidTimed, toInterval } from '../domain/time';
 import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
+import { milestonePlans, plansByRelease, usableFloat } from '../engine/milestones';
 import type { Store } from '../state/useStore';
-import { RULE_LABEL } from '../views/model';
+import { planSummary, RULE_LABEL } from '../views/model';
 import { ChangeClassBadge } from './ChangeClassBadge';
+import { PlanSteps, StatusChip } from './MilestoneBits';
 import { useOverlay } from './useOverlay';
 
 const RFC_FIELDS: { key: keyof Omit<ChangeRequest, 'releaseId'>; label: string; hint: string }[] = [
@@ -22,11 +24,15 @@ interface Props {
   store: Store;
   releaseId: Id;
   onClose: () => void;
+  /** Show a milestone's path on the calendar (closes the drawer). */
+  onShowMilestone: (milestoneId: Id) => void;
 }
 
 interface Form {
   release: Release;
   cr: ChangeRequest;
+  /** Releases this one waits for. */
+  waitsFor: Id[];
 }
 
 function initialForm(ds: Dataset, id: Id): Form | null {
@@ -40,19 +46,25 @@ function initialForm(ds: Dataset, id: Id): Form | null {
     rollbackPlan: '',
     testPlan: '',
   };
-  return { release: { ...release }, cr: { ...cr } };
+  return { release: { ...release }, cr: { ...cr }, waitsFor: ds.dependencies.filter((d) => d.releaseId === id).map((d) => d.dependsOnReleaseId) };
 }
 
 function applyForm(ds: Dataset, f: Form): Dataset {
   const hasCr = ds.changeRequests.some((c) => c.releaseId === f.release.id);
+  const release = { ...f.release };
+  if (!release.milestoneId) delete release.milestoneId;
   return {
     ...ds,
-    releases: ds.releases.map((r) => (r.id === f.release.id ? f.release : r)),
+    releases: ds.releases.map((r) => (r.id === release.id ? release : r)),
+    dependencies: [
+      ...ds.dependencies.filter((d) => d.releaseId !== release.id),
+      ...f.waitsFor.map((dependsOnReleaseId) => ({ releaseId: release.id, dependsOnReleaseId })),
+    ],
     changeRequests: hasCr ? ds.changeRequests.map((c) => (c.releaseId === f.cr.releaseId ? f.cr : c)) : [...ds.changeRequests, f.cr],
   };
 }
 
-export function ReleaseDrawer({ store, releaseId, onClose }: Props) {
+export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   useOverlay(true, onClose, panel);
   const base = store.draft?.dataset ?? store.dataset;
@@ -69,12 +81,17 @@ export function ReleaseDrawer({ store, releaseId, onClose }: Props) {
   const valid = !!form && form.release.title.trim() !== '' && isValidTimed(form.release);
   const missing = form && form.release.changeClass !== 'standard' ? missingPlans(form.cr) : [];
   const ds = store.dataset;
-  const deps = useMemo(
-    () => ({
-      dependsOn: ds.dependencies.filter((d) => d.releaseId === releaseId).map((d) => d.dependsOnReleaseId),
-      requiredBy: ds.dependencies.filter((d) => d.dependsOnReleaseId === releaseId).map((d) => d.releaseId),
-    }),
-    [ds, releaseId],
+  const tz = store.timeZone;
+  const requiredBy = useMemo(() => ds.dependencies.filter((d) => d.dependsOnReleaseId === releaseId).map((d) => d.releaseId), [ds, releaseId]);
+  // Milestones this release is needed for, with how far it can really slip for each.
+  const milestoneInfo = useMemo(
+    () =>
+      (plansByRelease(milestonePlans(base, { timeZone: tz })).get(releaseId) ?? []).map(({ plan, step }) => ({
+        plan,
+        step,
+        usable: usableFloat(base, releaseId, step.floatMs, { timeZone: tz }),
+      })),
+    [base, releaseId, tz],
   );
   const conflicts = (store.draftConflicts ?? store.conflicts).filter((c) => c.releaseIds.includes(releaseId));
 
@@ -92,6 +109,9 @@ export function ReleaseDrawer({ store, releaseId, onClose }: Props) {
     onClose();
   };
   const title = (id: Id) => ds.releases.find((x) => x.id === id)?.title ?? id;
+  const linkable = ds.releases
+    .filter((x) => x.id !== releaseId && x.status !== 'cancelled' && !form.waitsFor.includes(x.id))
+    .sort((a, b) => toInterval(a, tz).start - toInterval(b, tz).start);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" aria-hidden={false}>
@@ -228,6 +248,19 @@ export function ReleaseDrawer({ store, releaseId, onClose }: Props) {
                 <option value="emergency">Emergency</option>
               </select>
             </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="f-milestone">
+                Milestone this must be finished for
+              </label>
+              <select id="f-milestone" className="field" value={r.milestoneId ?? ''} onChange={(e) => set({ milestoneId: e.target.value || undefined })}>
+                <option value="">None</option>
+                {ds.milestones.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} (due {formatShort(Date.parse(m.dueAt), tz)})
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="label" htmlFor="f-status">
                 Status
@@ -274,17 +307,92 @@ export function ReleaseDrawer({ store, releaseId, onClose }: Props) {
             })}
           </fieldset>
 
-          {(deps.dependsOn.length > 0 || deps.requiredBy.length > 0 || (r.configItemIds ?? []).length > 0) && (
-            <section className="space-y-2 text-sm">
-              <h3 className="font-cond text-lg font-semibold">Dependencies</h3>
-              {deps.dependsOn.length > 0 && <p>Depends on: {deps.dependsOn.map(title).join(', ')}</p>}
-              {deps.requiredBy.length > 0 && <p>Required by: {deps.requiredBy.map(title).join(', ')}</p>}
-              {(r.configItemIds ?? []).length > 0 && (
-                <p>
-                  Touches:{' '}
-                  {(r.configItemIds ?? []).map((id) => ds.configItems.find((c) => c.id === id)?.name ?? id).join(', ')}
-                </p>
-              )}
+          <fieldset className="space-y-2 text-sm">
+            <legend className="mb-2 font-cond text-lg font-semibold">Dependencies</legend>
+            <p className="text-xs text-ink-soft">This release cannot begin until every release it waits for has finished.</p>
+            {form.waitsFor.length === 0 ? (
+              <p className="text-ink-soft">Waits for: nothing.</p>
+            ) : (
+              <ul className="space-y-1" aria-label="Waits for">
+                {form.waitsFor.map((id) => (
+                  <li key={id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1">Waits for: {title(id)}</span>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={`Remove link to ${title(id)}`}
+                      onClick={() => setForm({ ...form, waitsFor: form.waitsFor.filter((x) => x !== id) })}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <label className="label" htmlFor="f-waits">
+                Add a release this one waits for
+              </label>
+              <select id="f-waits" className="field" value="" onChange={(e) => e.target.value && setForm({ ...form, waitsFor: [...form.waitsFor, e.target.value] })}>
+                <option value="">Choose a release…</option>
+                {linkable.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title} ({formatShort(toInterval(x, tz).start, tz)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {requiredBy.length > 0 && <p>Waiting for this one: {requiredBy.map(title).join(', ')}</p>}
+            {(r.configItemIds ?? []).length > 0 && (
+              <p>
+                Touches:{' '}
+                {(r.configItemIds ?? []).map((id) => ds.configItems.find((c) => c.id === id)?.name ?? id).join(', ')}
+              </p>
+            )}
+          </fieldset>
+
+          {milestoneInfo.length > 0 && (
+            <section className="space-y-4 text-sm" aria-labelledby="drawer-milestones">
+              <h3 id="drawer-milestones" className="font-cond text-lg font-semibold">
+                Milestones and spare time
+              </h3>
+              {milestoneInfo.map(({ plan, step, usable }) => (
+                <div key={plan.milestone.id} className="space-y-2 rounded border border-rule p-3">
+                  <h4 className="flex flex-wrap items-center gap-2 font-semibold">
+                    <span aria-hidden="true">◆</span>
+                    {plan.milestone.name}
+                    <StatusChip status={plan.status} />
+                  </h4>
+                  <p className="text-ink-soft">
+                    Due {formatShort(plan.dueAt, tz)}. {planSummary(plan, tz, title)}
+                  </p>
+                  {step.floatMs < 0 ? (
+                    <p>
+                      <strong className="text-alert">No spare time.</strong> This release would have to finish {formatDuration(step.floatMs)} earlier
+                      for the milestone to be met.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        <strong>Spare time: {formatDuration(step.floatMs)}.</strong> This release can finish that much later before the milestone is
+                        missed.{step.critical ? ' Nothing the milestone needs has less, so it is on the critical path.' : ''}
+                      </p>
+                      {step.floatMs > 0 &&
+                        (usable.limitedBy ? (
+                          <p className="rounded border border-amber/50 bg-amber-tint p-2" role="note">
+                            <strong>Usable: {formatDuration(usable.usableMs)}.</strong> Moving it later than that breaks a rule: {usable.limitedBy}
+                          </p>
+                        ) : (
+                          <p className="text-ink-soft">All of it is usable: its latest slot breaks no window, booking or overlap rule.</p>
+                        ))}
+                    </>
+                  )}
+                  <PlanSteps plan={plan} timeZone={tz} title={title} currentId={releaseId} />
+                  <button type="button" className="btn" onClick={() => onShowMilestone(plan.milestone.id)}>
+                    Show path on calendar
+                  </button>
+                </div>
+              ))}
             </section>
           )}
 

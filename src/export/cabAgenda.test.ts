@@ -56,4 +56,18 @@ describe('CAB agenda', () => {
     expect(a.conflicts).toEqual([]);
     expect(a.risks).toEqual([]);
   });
+
+  it('marks changes on a milestone path and raises a late milestone as an open risk', () => {
+    // Week 2 holds the Checkout relaunch production releases; week 6 the late Partner launch.
+    const w2 = buildCabAgenda(ds, conflicts, week(2), 'UTC');
+    const cart = w2.changes.normal.find((c) => c.release.id === 'rel-m1-cart-prod')!;
+    expect(cart.milestones).toEqual([{ name: 'Checkout relaunch go-live', floatMs: 2 * 3_600_000, critical: true }]);
+    expect(w2.milestones.map((p) => p.milestone.id)).toEqual(['ms-checkout-relaunch', 'ms-mobile-launch']);
+    expect(w2.risks.filter((r) => r.kind === 'milestone')).toEqual([]);
+
+    const w6 = buildCabAgenda(ds, conflicts, week(6), 'UTC');
+    expect(w6.risks.filter((r) => r.kind === 'milestone')).toEqual([
+      { releaseId: '', title: 'Milestone: Partner single sign-on launch', kind: 'milestone', text: 'Late by 22h as scheduled.' },
+    ]);
+  });
 });

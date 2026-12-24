@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { DAY, dayKey, formatRange, formatShort, iso, MINUTE, overlaps, type Interval } from '../domain/time';
 import type { Conflict, Id, Release, WindowKind } from '../domain/types';
 import type { MoveRequest } from './CalendarView';
-import { stripDescription, WINDOW_LABEL } from './model';
+import { stripDescription, WINDOW_LABEL, type ChainMark } from './model';
 import { Strip } from './Strip';
 
 export interface Lane {
@@ -30,6 +30,15 @@ export interface Band {
   laneIds: Id[] | null;
 }
 
+/** A milestone drawn as a flag at its due time. */
+export interface Flag {
+  id: Id;
+  name: string;
+  dueAt: number;
+  /** "On track", "Late", ... */
+  status: string;
+}
+
 interface Props {
   title: string;
   lanes: Lane[];
@@ -41,6 +50,11 @@ interface Props {
   conflictsFor: (releaseId: Id) => Conflict[];
   focusIds: Id[];
   draftIds: Id[];
+  flags: Flag[];
+  /** The milestone whose path is being shown, if any. */
+  activeFlagId: Id | null;
+  marks: Map<Id, ChainMark>;
+  onFlag: (milestoneId: Id) => void;
   onRangeChange: (start: number) => void;
   onSelect: (releaseId: Id) => void;
   onMove: (move: MoveRequest) => void;
@@ -69,15 +83,24 @@ function pack(items: LaneItem[]): Map<Id, number> {
 }
 
 export function Swimlane(props: Props) {
-  const { title, lanes, items, bands, start, days, timeZone, conflictsFor, focusIds, draftIds, onRangeChange, onSelect, onMove } = props;
+  const { title, lanes, items, bands, start, days, timeZone, conflictsFor, focusIds, draftIds, flags, activeFlagId, marks, onFlag, onRangeChange, onSelect, onMove } = props;
   const end = start + days * DAY;
   const range: Interval = { start, end };
   const px = (t: number) => ((Math.min(Math.max(t, start), end) - start) / DAY) * DAY_PX;
   const widthPx = (iv: Interval) => px(iv.end) - px(iv.start);
 
   const visible = useMemo(() => items.filter((i) => overlaps(i.iv, range)), [items, start, end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownFlags = flags.filter((f) => f.dueAt >= start && f.dueAt < end);
   const dayStarts = Array.from({ length: days }, (_, i) => start + i * DAY);
   const todayKey = dayKey(Date.now(), timeZone);
+
+  // When a milestone's path is shown, bring its critical path (or failing that its flag) into view.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!activeFlagId) return;
+    const target = scroller.current?.querySelector('[data-chain="critical"]') ?? scroller.current?.querySelector('[aria-pressed="true"]');
+    target?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeFlagId, start]);
 
   const drag = useRef<{ id: Id; x: number; moved: boolean } | null>(null);
   const [dragDelta, setDragDelta] = useState<{ id: Id; ms: number } | null>(null);
@@ -144,10 +167,10 @@ export function Swimlane(props: Props) {
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" ref={scroller}>
         <div style={{ width: `calc(10rem + ${days * DAY_PX}px)` }}>
           <div className="grid grid-cols-[10rem_1fr] border-b border-rule text-xs text-ink-soft">
-            <div className="p-2 font-medium">Lane</div>
+            <div className="sticky left-0 z-20 border-r border-rule bg-white p-2 font-medium">Lane</div>
             <div className="relative flex">
               {dayStarts.map((d) => (
                 <div
@@ -161,6 +184,39 @@ export function Swimlane(props: Props) {
             </div>
           </div>
 
+          {shownFlags.length > 0 && (
+            <div className="grid grid-cols-[10rem_1fr] border-b border-rule">
+              <div className="sticky left-0 z-20 min-w-0 border-r border-rule bg-white p-2">
+                <div className="truncate font-cond text-sm font-semibold">Milestones</div>
+                <div className="truncate text-xs text-ink-soft">Select one to show its path</div>
+              </div>
+              <div className="relative" style={{ height: ROW_H + 4 }}>
+                {shownFlags.map((f) => {
+                  const x = px(f.dueAt);
+                  // Near the right edge the flag hangs to the left of its line so it is not cut off.
+                  const flip = x > days * DAY_PX - 200;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className="absolute top-1 flex h-11 min-w-[44px] max-w-[12.5rem] items-center p-0"
+                      style={flip ? { right: days * DAY_PX - x } : { left: x }}
+                      aria-pressed={activeFlagId === f.id}
+                      title={`Milestone: ${f.name}, due ${formatShort(f.dueAt, timeZone)}. ${f.status}.`}
+                      onClick={() => onFlag(f.id)}
+                    >
+                      <span className="milestone-chip" data-active={activeFlagId === f.id || undefined}>
+                        <span aria-hidden="true">◆</span>
+                        <span className="sr-only">Milestone:</span>
+                        <span className="truncate">{f.name}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {lanes.map((lane) => {
             const laneItems = visible.filter((i) => i.laneId === lane.id);
             const rows = pack(laneItems);
@@ -168,7 +224,7 @@ export function Swimlane(props: Props) {
             const laneBands = bands.filter((b) => (!b.laneIds || b.laneIds.includes(lane.id)) && overlaps(b.iv, range));
             return (
               <div key={lane.id} className="grid grid-cols-[10rem_1fr] border-b border-rule last:border-b-0">
-                <div className="min-w-0 p-2">
+                <div className="sticky left-0 z-20 min-w-0 border-r border-rule bg-white p-2">
                   <div className="truncate font-cond text-sm font-semibold">{lane.label}</div>
                   {lane.sublabel && <div className="truncate text-xs text-ink-soft">{lane.sublabel}</div>}
                 </div>
@@ -184,6 +240,9 @@ export function Swimlane(props: Props) {
                       title={`${WINDOW_LABEL[b.kind]}: ${b.name} (${b.scopeLabel}), ${formatRange(b.iv, timeZone)}`}
                       aria-hidden="true"
                     />
+                  ))}
+                  {shownFlags.map((f) => (
+                    <div key={f.id} className="absolute inset-y-0 border-l-2 border-dashed border-ink" style={{ left: px(f.dueAt) }} aria-hidden="true" />
                   ))}
                   {laneItems.map((item) => {
                     const delta = dragDelta?.id === item.id ? dragDelta.ms : 0;
@@ -207,7 +266,8 @@ export function Swimlane(props: Props) {
                     }
                     const r = item.release!;
                     const conflicts = conflictsFor(r.id);
-                    const desc = stripDescription(r, conflicts, formatRange(item.iv, timeZone));
+                    const mark = marks.get(r.id);
+                    const desc = stripDescription(r, conflicts, formatRange(item.iv, timeZone), mark);
                     return (
                       <button
                         key={item.id}
@@ -225,7 +285,7 @@ export function Swimlane(props: Props) {
                         }}
                         onKeyDown={(e) => onKeyDown(e, item)}
                       >
-                        <Strip release={r} conflicts={conflicts} focused={focusIds.includes(r.id)} draft={draftIds.includes(r.id)} />
+                        <Strip release={r} conflicts={conflicts} focused={focusIds.includes(r.id)} draft={draftIds.includes(r.id)} mark={mark} />
                       </button>
                     );
                   })}

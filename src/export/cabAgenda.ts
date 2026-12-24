@@ -1,6 +1,7 @@
-import { DAY, overlaps, toInterval, type Interval } from '../domain/time';
+import { DAY, formatDuration, overlaps, toInterval, type Interval } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Release } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
+import { milestonePlans, plansByRelease, type MilestonePlan } from '../engine/milestones';
 
 /** Minimum Viable CAB: the four roles that must be in the room. */
 export const CAB_ROLES = ['Change Manager', 'Operations', 'Development', 'Business / Product'] as const;
@@ -13,12 +14,14 @@ export interface AgendaChange {
   impactRisk: string;
   missing: string[];
   conflictCount: number;
+  /** Milestones this change is needed for, with its spare time for each. */
+  milestones: { name: string; floatMs: number; critical: boolean }[];
 }
 
 export interface OpenRisk {
   releaseId: string;
   title: string;
-  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict';
+  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict' | 'milestone';
   text: string;
 }
 
@@ -28,6 +31,8 @@ export interface CabAgenda {
   changes: Record<ChangeClass, AgendaChange[]>;
   conflicts: Conflict[];
   risks: OpenRisk[];
+  /** Milestones due this week or with a release in it. */
+  milestones: MilestonePlan[];
 }
 
 /** Everything the CAB needs for the week starting at `weekStart` (local midnight). */
@@ -38,6 +43,10 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
     .sort((a, b) => toInterval(a, timeZone).start - toInterval(b, timeZone).start);
   const ids = new Set(inWeek.map((r) => r.id));
   const weekConflicts = conflicts.filter((c) => c.releaseIds.some((id) => ids.has(id)));
+
+  const plans = milestonePlans(ds, { timeZone });
+  const byRelease = plansByRelease(plans);
+  const milestones = plans.filter((p) => (p.dueAt >= week.start && p.dueAt < week.end) || p.steps.some((s) => ids.has(s.releaseId)));
 
   const toChange = (r: Release): AgendaChange => {
     const product = ds.products.find((p) => p.id === r.productId);
@@ -50,6 +59,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
       impactRisk: cr?.impactRisk ?? '',
       missing: r.changeClass === 'standard' ? [] : missingPlans(cr),
       conflictCount: weekConflicts.filter((c) => c.releaseIds.includes(r.id)).length,
+      milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, critical: step.critical })),
     };
   };
   const changes: CabAgenda['changes'] = { normal: [], emergency: [], standard: [] };
@@ -69,5 +79,13 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
     risks.push({ releaseId: id, title: ds.releases.find((r) => r.id === id)?.title ?? id, kind: 'unresolved-conflict', text: c.message });
   }
 
-  return { week, changes, conflicts: weekConflicts, risks };
+  for (const p of milestones) {
+    if (p.status === 'late') {
+      risks.push({ releaseId: '', title: `Milestone: ${p.milestone.name}`, kind: 'milestone', text: `Late by ${formatDuration(p.slackMs!)} as scheduled.` });
+    } else if (p.status === 'cycle') {
+      risks.push({ releaseId: '', title: `Milestone: ${p.milestone.name}`, kind: 'milestone', text: 'Its releases wait on each other in a circle, so it cannot be planned.' });
+    }
+  }
+
+  return { week, changes, conflicts: weekConflicts, risks, milestones };
 }

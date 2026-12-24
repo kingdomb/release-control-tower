@@ -1,4 +1,6 @@
+import { formatDuration, formatShort } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Id, Release, RuleId, Window } from '../domain/types';
+import type { MilestonePlan, MilestoneStatus } from '../engine/milestones';
 
 /** Integrated view = no team; regular view = one team (optionally one product). */
 export interface Scope {
@@ -62,11 +64,59 @@ export const teamName = (ds: Dataset, release: Release) => {
   return ds.teams.find((t) => t.id === teamId)?.name ?? 'Unknown team';
 };
 
+export const MILESTONE_STATUS: Record<MilestoneStatus, { label: string; tone: 'go' | 'amber' | 'alert' | 'muted' }> = {
+  'on-track': { label: 'On track', tone: 'go' },
+  tight: { label: 'Tight', tone: 'amber' },
+  late: { label: 'Late', tone: 'alert' },
+  cycle: { label: 'Cannot be planned', tone: 'alert' },
+  empty: { label: 'Nothing assigned', tone: 'muted' },
+};
+
+/** "2h to spare" or "late by 3h". */
+export const spareText = (ms: number) => (ms < 0 ? `late by ${formatDuration(ms)}` : `${formatDuration(ms)} to spare`);
+
+/** One plain sentence on where a milestone stands. */
+export function planSummary(plan: MilestonePlan, timeZone: string, title: (id: Id) => string): string {
+  switch (plan.status) {
+    case 'empty':
+      return 'No release is assigned to this milestone yet.';
+    case 'cycle':
+      return `Cannot be planned: ${(plan.cycle ?? []).map(title).join(', ')} wait on each other in a circle.`;
+    case 'late':
+      return `Late by ${formatDuration(plan.slackMs!)}: as scheduled, the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}.`;
+    case 'tight':
+      return `Tight: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, only ${formatDuration(plan.slackMs!)} before it is due.`;
+    case 'on-track':
+      return `On track: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, ${formatDuration(plan.slackMs!)} before it is due.`;
+  }
+}
+
+/** How a release is marked when a milestone's path is shown on the calendar. */
+export interface ChainMark {
+  milestone: string;
+  /** Position on the critical path (1 = first), or null for a release that is needed but has room. */
+  step: number | null;
+  floatMs: number;
+}
+
+export function chainMarks(plan: MilestonePlan | undefined): Map<Id, ChainMark> {
+  const out = new Map<Id, ChainMark>();
+  let n = 0;
+  for (const s of plan?.steps ?? []) {
+    out.set(s.releaseId, { milestone: plan!.milestone.name, step: s.critical ? ++n : null, floatMs: s.floatMs });
+  }
+  return out;
+}
+
+export const markDescription = (m: ChainMark) =>
+  m.step ? `Critical path to ${m.milestone}, step ${m.step}, ${spareText(m.floatMs)}.` : `Needed for ${m.milestone}, ${spareText(m.floatMs)}.`;
+
 /** Accessible name and native tooltip for a strip. */
-export function stripDescription(release: Release, conflicts: Conflict[], when: string): string {
+export function stripDescription(release: Release, conflicts: Conflict[], when: string, mark?: ChainMark): string {
   const head = `${release.title}, ${CHANGE_CLASS[release.changeClass].label} change, ${when}`;
-  if (!conflicts.length) return `${head}. No conflicts.`;
+  const path = mark ? ` ${markDescription(mark)}` : '';
+  if (!conflicts.length) return `${head}. No conflicts.${path}`;
   return `${head}. ${conflicts.length} conflict${conflicts.length > 1 ? 's' : ''}: ${conflicts
     .map((c) => `${RULE_LABEL[c.rule]}: ${c.message}`)
-    .join(' ')}`;
+    .join(' ')}${path}`;
 }

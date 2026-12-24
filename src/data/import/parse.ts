@@ -69,6 +69,13 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
   for (const e of ds.environments) {
     if (!['dev', 'staging-uat', 'prod'].includes(e.kind)) errors.push(`Environment "${e.name}" has kind "${e.kind}"; use dev, staging-uat, or prod.`);
   }
+  const milestoneIds = new Set<string>();
+  const milestones = ds.milestones.filter((m, i) => {
+    const ok = !!m && typeof m === 'object' && !!m.id && !!m.name && typeof m.dueAt === 'string' && !Number.isNaN(Date.parse(m.dueAt)) && !milestoneIds.has(m.id);
+    if (!ok) errors.push(`milestones[${i}] ("${m?.id ?? '?'}") needs a unique id, a name, and a valid dueAt date-time.`);
+    else milestoneIds.add(m.id);
+    return ok;
+  });
   const ids = new Set<string>();
   const releases = ds.releases.filter((r, i) => {
     const where = `releases[${i}]${r?.id ? ` ("${r.id}")` : ''}`;
@@ -89,6 +96,10 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
       return false;
     }
     ids.add(r.id);
+    if (r.milestoneId && !milestoneIds.has(r.milestoneId)) {
+      errors.push(`${where} refers to unknown milestone "${r.milestoneId}"; the link was dropped.`);
+      delete r.milestoneId;
+    }
     return true;
   });
   const windows = ds.windows.filter((w, i) => {
@@ -106,7 +117,7 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
   });
   return {
     kind: 'dataset',
-    dataset: { ...ds, releases, windows, dependencies, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
+    dataset: { ...ds, releases, windows, dependencies, milestones, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
     errors,
   };
 }

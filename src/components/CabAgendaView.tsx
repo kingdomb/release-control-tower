@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { DAY, formatRange, formatShort, toInterval } from '../domain/time';
+import { DAY, formatDuration, formatRange, formatShort, toInterval } from '../domain/time';
 import type { Conflict, Dataset } from '../domain/types';
 import { buildCabAgenda, CAB_ROLES, type AgendaChange } from '../export/cabAgenda';
-import { CHANGE_CLASS, RULE_LABEL } from '../views/model';
+import { CHANGE_CLASS, planSummary, RULE_LABEL } from '../views/model';
+import { StatusChip } from './MilestoneBits';
 
 interface Props {
   ds: Dataset;
@@ -72,6 +73,28 @@ export function CabAgendaView({ ds, conflicts, timeZone, initialWeekStart, onClo
         <ChangeTable title="Normal changes for approval" items={agenda.changes.normal} tz={timeZone} decision />
         <ChangeTable title="Emergency changes for review" items={agenda.changes.emergency} tz={timeZone} decision />
         <ChangeTable title="Standard changes (pre-approved, for information)" items={agenda.changes.standard} tz={timeZone} />
+
+        <section className="mt-6">
+          <h2 className="font-cond text-xl font-semibold">Milestones</h2>
+          {agenda.milestones.length === 0 ? (
+            <p className="mt-1 text-sm text-ink-soft">None due or in progress this week.</p>
+          ) : (
+            <ul className="mt-2 space-y-2 text-sm">
+              {agenda.milestones.map((p) => (
+                <li key={p.milestone.id} className="break-inside-avoid">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <strong>
+                      <span aria-hidden="true">◆</span> {p.milestone.name}
+                    </strong>
+                    <StatusChip status={p.status} />
+                    <span className="text-ink-soft">due {formatShort(p.dueAt, timeZone)}</span>
+                  </span>
+                  <span className="block">{planSummary(p, timeZone, (id) => ds.releases.find((r) => r.id === id)?.title ?? id)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="mt-6">
           <h2 className="font-cond text-xl font-semibold">Conflicts to resolve</h2>
@@ -144,6 +167,12 @@ function ChangeTable({ title, items, tz, decision }: { title: string; items: Age
                     <div className="font-medium">{c.release.title}</div>
                     <div className="text-ink-soft">{CHANGE_CLASS[c.release.changeClass].label}, {c.release.status}</div>
                     {c.impactRisk && <div className="text-ink-soft">Risk: {c.impactRisk}</div>}
+                    {c.milestones.map((m) => (
+                      <div key={m.name} className={m.critical ? 'font-semibold' : 'text-ink-soft'}>
+                        <span aria-hidden="true">◆</span> {m.critical ? 'Critical path' : 'Needed'} for {m.name}:{' '}
+                        {m.floatMs < 0 ? `${formatDuration(m.floatMs)} too late` : `${formatDuration(m.floatMs)} spare`}
+                      </div>
+                    ))}
                     {c.conflictCount > 0 && (
                       <div className="font-semibold text-alert">
                         {c.conflictCount} conflict{c.conflictCount > 1 ? 's' : ''}

@@ -4,6 +4,8 @@ import { open } from './helpers';
 /** Explicit viewports: at, between, and either side of every breakpoint. */
 const WIDTHS = [320, 360, 390, 430, 640, 768, 900, 940, 1023, 1024, 1180, 1280, 1536, 1920];
 const LG = 1024;
+/** The header actions move into the menu below this width. */
+const XL = 1280;
 
 interface Row {
   width: number;
@@ -24,10 +26,10 @@ async function measure(page: Page, width: number): Promise<{ row: Row; problems:
   const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflowPx > 0) problems.push(`horizontal overflow ${overflowPx}px`);
 
-  // Required controls: the hamburger below lg, the inline actions at lg+, the view switcher,
+  // Required controls: the hamburger below xl, the inline actions at xl+, the view switcher,
   // the conflict count, and the scope filter. Each must be visible and fully inside the viewport.
   const required = [
-    width < LG ? page.getByRole('button', { name: 'Open menu' }) : page.getByRole('navigation', { name: 'Data actions' }),
+    width < XL ? page.getByRole('button', { name: 'Open menu' }) : page.getByRole('navigation', { name: 'Data actions' }),
     page.getByRole('group', { name: 'Calendar view' }),
     page.getByRole('button', { name: 'Regular calendar' }),
     page.getByLabel('Team'),
@@ -83,7 +85,7 @@ async function measure(page: Page, width: number): Promise<{ row: Row; problems:
     row: {
       width,
       overflowPx,
-      menu: width < LG ? 'hamburger' : 'inline',
+      menu: width < XL ? 'hamburger' : 'inline',
       controlsInView: `${inView}/${required.length}`,
       overlaps,
       smallTargets: small.length,
@@ -106,9 +108,9 @@ test('layout QA across 14 viewport widths', async ({ browser }) => {
     const { row, problems } = await measure(page, width);
     await page.screenshot({ path: `qa-output/layout-${width}.png`, fullPage: false });
 
-    // Overlays: the menu (below lg) and the conflict slide-over close on Escape and on an
-    // outside click, and return focus to the control that opened them.
-    if (width < LG) {
+    // Overlays: the menu (below xl) and the conflict slide-over (below lg) close on Escape and
+    // on an outside click, and return focus to the control that opened them.
+    if (width < XL) {
       const burger = page.getByRole('button', { name: 'Open menu' });
       await burger.click();
       await expect(page.locator('#data-menu')).toBeVisible();
@@ -122,7 +124,8 @@ test('layout QA across 14 viewport widths', async ({ browser }) => {
       await page.mouse.click(5, 880);
       await expect(page.locator('#data-menu')).toHaveCount(0);
       await expect(burger).toBeFocused();
-
+    }
+    if (width < LG) {
       const count = page.getByRole('button', { name: /conflicts? in view/ });
       await count.click();
       const sheet = page.getByRole('dialog', { name: /Conflicts/ });

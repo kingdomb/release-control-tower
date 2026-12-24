@@ -10,7 +10,7 @@ export interface HeaderAction {
 }
 
 interface Props {
-  /** One list, rendered inline at lg+ and inside the menu below lg. */
+  /** One list, rendered inline at xl+ and inside the menu below xl. */
   actions: HeaderAction[];
   timeZone: string;
 }
@@ -36,7 +36,7 @@ export function Header({ actions, timeZone }: Props) {
           <p className="truncate text-xs text-ink-soft">Times shown in {timeZone.replace(/_/g, ' ')}</p>
         </div>
 
-        <nav aria-label="Data actions" className="hidden items-center gap-2 lg:flex">
+        <nav aria-label="Data actions" className="hidden items-center gap-2 xl:flex">
           {actions.map((a) => (
             <button
               key={a.id}
@@ -50,7 +50,7 @@ export function Header({ actions, timeZone }: Props) {
           ))}
         </nav>
 
-        <div className="relative lg:hidden" ref={panel}>
+        <div className="relative xl:hidden" ref={panel}>
           <button
             type="button"
             className="btn shrink-0"

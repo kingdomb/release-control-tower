@@ -1,3 +1,4 @@
+import { emptyDataset, type Dataset } from '../domain/types';
 import { SCHEMA_VERSION, type DataSource, type StoredState } from './DataSource';
 
 const KEY = 'release-control-tower:v1';
@@ -16,8 +17,7 @@ export class LocalDataSource implements DataSource {
     try {
       const raw = this.storage?.getItem(KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as StoredState;
-      return parsed.version === SCHEMA_VERSION && parsed.dataset ? parsed : null;
+      return migrate(JSON.parse(raw));
     } catch {
       return null;
     }
@@ -38,6 +38,25 @@ export class LocalDataSource implements DataSource {
       // ignore
     }
   }
+}
+
+/**
+ * Bring stored data up to the current schema. Version 1 had no milestones: a user's own
+ * schedule gains an empty list; stored demo data is dropped so the current demo is generated.
+ */
+export function migrate(parsed: { version?: number; dataset?: unknown; isDemo?: boolean; savedAt?: string } | null): StoredState | null {
+  if (!parsed || !parsed.dataset || typeof parsed.dataset !== 'object') return null;
+  if (parsed.version === SCHEMA_VERSION) return parsed as StoredState;
+  if (parsed.version === 1) {
+    if (parsed.isDemo) return null;
+    return {
+      version: SCHEMA_VERSION,
+      dataset: { ...emptyDataset(), ...(parsed.dataset as Partial<Dataset>) },
+      isDemo: false,
+      savedAt: parsed.savedAt ?? new Date().toISOString(),
+    };
+  }
+  return null;
 }
 
 function safeLocalStorage(): Storage | null {

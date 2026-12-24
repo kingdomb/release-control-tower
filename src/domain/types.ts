@@ -48,6 +48,19 @@ export interface Release extends Timed {
   changeClass: ChangeClass;
   /** Configuration items this release touches (asset mapping). */
   configItemIds?: Id[];
+  /** The milestone this release must be finished for, if any. */
+  milestoneId?: Id;
+}
+
+/**
+ * A dated goal such as a go-live. Releases that name it (`Release.milestoneId`) must be
+ * finished by `dueAt`, and so must everything they depend on.
+ */
+export interface Milestone {
+  id: Id;
+  name: string;
+  /** ISO 8601 instant. */
+  dueAt: string;
 }
 
 /** `releaseId` cannot start until `dependsOnReleaseId` has finished. */
@@ -131,6 +144,7 @@ export interface Dataset {
   windows: Window[];
   bookings: EnvironmentBooking[];
   changeRequests: ChangeRequest[];
+  milestones: Milestone[];
 }
 
 export const emptyDataset = (): Dataset => ({
@@ -143,4 +157,5 @@ export const emptyDataset = (): Dataset => ({
   windows: [],
   bookings: [],
   changeRequests: [],
+  milestones: [],
 });

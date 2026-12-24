@@ -1,4 +1,4 @@
-import type { Dataset } from '../domain/types';
+import type { Dataset, Id } from '../domain/types';
 import type { Scope } from '../views/model';
 
 export type ViewMode = 'month' | 'week' | 'timeline' | 'environments';
@@ -84,6 +84,26 @@ export function ScopeControls({ ds, scope, onChange, lastTeamId }: ScopeProps) {
           </select>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Pick a milestone to mark its path (every release it needs, critical ones numbered) on the calendar. */
+export function MilestonePathControl({ ds, value, onChange }: { ds: Dataset; value: Id | null; onChange: (id: Id | null) => void }) {
+  if (!ds.milestones.length) return null;
+  return (
+    <div className="min-w-[10rem] flex-1 sm:flex-none">
+      <label htmlFor="milestone-path" className="label">
+        Show path to milestone
+      </label>
+      <select id="milestone-path" className="field" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">None</option>
+        {ds.milestones.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

@@ -55,6 +55,8 @@ create table releases (
   check (end_at > start_at),
   unique (source, external_ref)
 );
+create table milestones (id text primary key, name text not null, due_at timestamptz not null);
+alter table releases add column milestone_id text references milestones on delete set null;  -- must be finished for
 create table release_config_items (release_id text references releases on delete cascade, config_item_id text references config_items, primary key (release_id, config_item_id));
 create table dependencies (release_id text references releases on delete cascade, depends_on_release_id text references releases on delete cascade, primary key (release_id, depends_on_release_id));
 

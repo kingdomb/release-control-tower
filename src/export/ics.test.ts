@@ -31,14 +31,34 @@ describe('ics export', () => {
     const cal = new ICAL.Component(ICAL.parse(ics));
     expect(cal.getFirstPropertyValue('version')).toBe('2.0');
     const events = cal.getAllSubcomponents('vevent').map((v) => new ICAL.Event(v));
-    expect(events).toHaveLength(ds.releases.length + ds.windows.length);
+    expect(events).toHaveLength(ds.releases.length + ds.windows.length + ds.milestones.length);
     for (const r of ds.releases) {
       const e = events.find((x) => x.uid === `${r.id}@release-control-tower`)!;
       expect(e.summary).toBe(r.title);
+      if (r.allDay) {
+        expect(e.startDate.isDate).toBe(true);
+        expect(e.startDate.toString()).toBe(r.startAt);
+        expect(e.endDate.toString()).toBe(r.endAt);
+        continue;
+      }
       expect(e.startDate.toJSDate().toISOString()).toBe(r.startAt);
       expect(e.endDate.toJSDate().toISOString()).toBe(r.endAt);
       expect(e.startDate.zone.tzid).toBe('UTC');
     }
+  });
+
+  it('writes each milestone as a moment at its due time', () => {
+    const cal = new ICAL.Component(ICAL.parse(ics));
+    const events = cal.getAllSubcomponents('vevent').map((v) => new ICAL.Event(v));
+    for (const m of ds.milestones) {
+      const e = events.find((x) => x.uid === `${m.id}@release-control-tower`)!;
+      expect(e.summary).toBe(`Milestone due: ${m.name}`);
+      expect(e.startDate.toJSDate().toISOString()).toBe(m.dueAt);
+    }
+    // One team's feed carries only the milestones that team delivers a release for.
+    const mobile = buildIcs(ds, { teamId: 'team-mobile', now: NOW });
+    expect(mobile).toContain('SUMMARY:Milestone due: Mobile app marketing launch');
+    expect(mobile).not.toContain('Checkout relaunch');
   });
 
   it('writes all-day items as VALUE=DATE with an exclusive end', () => {

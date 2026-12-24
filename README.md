@@ -2,9 +2,13 @@
 
 An **integrated release calendar** that puts every team's releases on one timeline and flags problems before they happen: overlapping work on the same system, double-booked environments, changes inside blackout or freeze windows, releases scheduled before the work they depend on, and change requests with no rollback or test plan. It does not block anything. It flags the problem and suggests the next window that clears every rule.
 
+Give it a **milestone** (a go-live date and the releases that must be finished for it) and it shows the **critical path**: which releases have no room to slip, how much spare time the others have, and how much of that spare time a freeze or blackout takes away.
+
 Filter it to one team and it becomes a **regular release calendar**. Both are the same data and the same evaluation, so they never disagree.
 
 **Live:** https://kingdomb.github.io/release-control-tower/
+
+**How to use it:** [User guide](docs/USER-GUIDE.md), in plain language, including an honest list of [limitations](docs/USER-GUIDE.md#limitations). The same guide opens inside the app from **User guide** in the header.
 
 Built to demonstrate release-management practice: ITIL change classes, a minimum viable CAB, guardrail windows, and a project that ships under the same release discipline it models (gated CI, semantic versions, a changelog, a go/no-go checklist, and a rollback runbook).
 
@@ -22,16 +26,21 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | Blackout, freeze, and maintenance windows drawn as shaded bands | All views |
 | Sortable conflict panel with rule, releases, severity, and 1–3 suggestions; click to focus | Right column (slide-over on small screens) |
 | What-if: drag a release (or Alt+←/→ on the timeline) to see the conflict diff and ripple effect before you keep it; one-click undo | What-if bar |
+| Milestones: dated goals, the releases each needs, spare time per release, and the critical path; on track, tight, or late | Milestones, Show path to milestone |
+| Usable spare time: how much of a release's spare time survives windows and bookings, and which rule takes the rest | Release details |
 | ITIL change class badge (Standard, Normal, Emergency) with its meaning on hover or focus | Release details |
-| Release drawer: edit the five RFC fields with completeness warnings | Click any release |
+| Release drawer: edit the five RFC fields with completeness warnings; add or remove dependencies; choose a milestone | Click any release |
 | `.ics` export for all teams or one team | Export .ics |
 | Printable weekly CAB agenda for a Minimum Viable CAB | CAB agenda |
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
+| User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |
 | --- | --- |
 | ![Timeline by team](docs/screenshots/timeline-by-team.png) | ![Environment lanes](docs/screenshots/environments.png) |
 | ![What-if after dragging a release into a blackout](docs/screenshots/what-if-blackout.png) | ![Phone layout](docs/screenshots/phone.png) |
+| ![A milestone's path on the timeline, critical-path releases numbered](docs/screenshots/milestone-path.png) | ![Milestones dialog: status, spare time, critical path](docs/screenshots/milestones.png) |
+| ![Release details: spare time, and how much of it a freeze leaves usable](docs/screenshots/spare-time.png) | ![Weekly CAB agenda](docs/screenshots/cab-agenda.png) |
 
 ## The five rules
 
@@ -42,12 +51,14 @@ All rules are pure functions in [`src/engine/`](src/engine), each with unit test
 | 1 | Time overlap | Two releases touch the same product or the same configuration item at overlapping times | High if production is involved, else medium |
 | 2 | Environment double-booking | Two occupants of one environment overlap (releases, or a release and a booking such as a QA cycle) | Production high, staging medium, dev low |
 | 3 | Guardrail violation | A release overlaps a blackout or freeze in its scope; or a **Normal** change to production is not fully inside an approved maintenance window (back-to-back windows count as one) | Critical; Emergency changes medium (allowed with ECAB sign-off) |
-| 4 | Dependency order | A release starts before a release it depends on has finished | High |
+| 4 | Dependency order | A release starts before a release it depends on has finished; or releases wait on each other in a circle (reported once, with the link to remove) | High |
 | 5 | Completeness | A Normal or Emergency change has no rollback plan or no test plan | Normal high, Emergency medium |
 
 **Suggestions.** For rules 1–4 the engine searches forward in 30-minute steps (whole days for all-day items) for up to three slots, a day apart, that clear *every* time-based rule for that release, not just the one that fired. It never moves an upstream release past the releases that depend on it. Completeness conflicts get actions ("Add a rollback plan") because no time slot fixes them.
 
 **Ripple effect.** Moving a release lists everything downstream: releases that depend on it (transitively), and releases that touch configuration items depending on the ones it touches (App A depends on Database B), scheduled at or after it. Releases the move now blocks are marked.
+
+**Milestones and the critical path.** A milestone needs its assigned releases and everything they wait for. A forward pass finds when each can really finish (a release scheduled before something it waits for is pushed back). A backward pass from the due date finds the latest each may finish. The difference is its spare time; the releases with the least are the critical path, and that amount is the milestone's slack. *Usable* spare time then steps back from the latest slot in 30-minute steps until the release breaks no guardrail, booking, or overlap rule. See [`src/engine/milestones.ts`](src/engine/milestones.ts) and the [limitations](docs/USER-GUIDE.md#limitations).
 
 ## Architecture
 
@@ -67,6 +78,7 @@ flowchart LR
     REL["Releases, environments,<br/>bookings, windows"]
     CI["Configuration-item map<br/>App A → Database B"]
     DEP["Release dependencies"]
+    MS["Milestones"]
   end
 
   subgraph Engine["Rule evaluation loop (pure, src/engine)"]
@@ -75,6 +87,7 @@ flowchart LR
     R3["3 Guardrails"]
     R4["4 Dependency order + ripple"]
     R5["5 Completeness"]
+    CP["Milestones<br/>spare time, critical path"]
     SUG["Slot finder<br/>next window clearing all rules"]
   end
 
@@ -92,6 +105,10 @@ flowchart LR
   DS --> REL
   DS --> CI
   DS --> DEP
+  DS --> MS
+  REL & DEP & MS --> CP
+  CP --> WHATIF
+  CP --> CAB
   REL & CI & DEP --> R1 & R2 & R3 & R4 & R5
   R1 & R2 & R3 & R4 --> SUG
   R1 & R2 & R3 & R4 & R5 --> PANEL
@@ -108,14 +125,14 @@ Every change, whether from the UI today or a webhook in Phase 2, goes through th
 ```
 src/
   domain/        types, time handling (half-open ranges, IANA time zones, DST)
-  engine/        five rules, ripple effect, slot finder, evaluate + diff  (pure, unit-tested)
+  engine/        five rules, ripple effect, slot finder, milestones + critical path, evaluate + diff  (pure, unit-tested)
   data/          DataSource interface, LocalDataSource, seed generator, CSV/JSON import
   export/        .ics feed, CAB agenda model
   state/         store: committed data, what-if draft, undo history
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
-  components/    header, conflict panel, what-if bar, release drawer, dialogs
+  components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide
 e2e/             Playwright: acceptance flows, layout QA at 14 widths, axe checks
-docs/            Phase 2 design, release checklist, rollback runbook, go/no-go
+docs/            user guide, Phase 2 design, release checklist, rollback runbook, go/no-go
 ```
 
 FullCalendar's resource-timeline is a premium plugin whose free licences are GPL or non-commercial only, so the swimlane timeline is built in-house.
@@ -152,9 +169,10 @@ npm run dev          # http://localhost:5173/release-control-tower/
 | `status` | `planned` (default), `approved`, `in-progress`, `completed`, `cancelled` |
 | `depends_on` | IDs or titles of releases that must finish first, separated by `;` |
 | `config_items` | Systems the release touches, separated by `;` |
+| `milestone`, `milestone_due` | Name of the milestone the release must be finished for, and when it is due (needed on one row per new milestone; a plain date means the end of that day) |
 | `description`, `impact_risk`, `implementation_plan`, `rollback_plan`, `test_plan` | The five RFC fields |
 
-Teams, products, environments, and configuration items named in the file are created if they do not exist. A JSON file can be an array of row objects (same columns) or a full dataset, as in the JSON template.
+Teams, products, environments, configuration items, and milestones named in the file are created if they do not exist. A JSON file can be an array of row objects (same columns) or a full dataset, as in the JSON template.
 
 Your schedule stays in your browser (`localStorage`); it is never uploaded. The page itself loads its fonts from Google Fonts.
 

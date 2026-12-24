@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-24
+
+Milestones and the critical path, an in-app user guide, and a larger demo.
+
+### Added
+- **Milestones.** A dated goal with the releases that must be finished for it. The app adds
+  everything those releases wait for, works out each one's spare time, marks the critical path,
+  and reports the milestone as on track, tight (under a day to spare), or late.
+- **Usable spare time.** Release details show how much of a release's spare time survives the
+  blackout, freeze, maintenance-window, booking and overlap rules, and name the rule that takes
+  the rest.
+- Milestones dialog (add, edit, delete, assign releases), milestone flags in every view, and
+  "Show path to milestone", which marks the path and numbers the critical-path releases.
+- What-if box: spare time before and after the move for every milestone that needs the release.
+- CAB agenda: a Milestones section, a critical-path marker on each change, and a late milestone
+  listed as an open risk.
+- Release details: add and remove the releases a release waits for; choose its milestone.
+- Import: `milestone` and `milestone_due` columns; milestones in the JSON dataset format.
+  `.ics` export includes milestone due dates.
+- **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of
+  limitations. The same file opens inside the app from the header.
+- Demo data: 80 releases (was 60), three milestones (one tight, one on track, one late), and an
+  all-day release.
+
+### Changed
+- **Circular dependencies** (A waits for B, B waits for A) are now reported once by the
+  dependency-order rule, with an instruction to remove a link. Before, they showed as ordinary
+  ordering conflicts whose suggested moves could never work.
+- Stored data is now schema version 2. A schedule saved by 0.1.x is upgraded on load; stored demo
+  data is replaced by the new demo.
+- The header actions move into the menu below 1280px (was 1024px) to make room for two more.
+
 ## [0.1.1] - 2026-10-07
 
 Fixes from the independent review of v0.1.0.
@@ -46,5 +78,6 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.2.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.1.0

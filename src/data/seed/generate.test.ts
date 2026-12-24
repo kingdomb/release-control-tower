@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isValidTimed } from '../../domain/time';
 import { evaluate } from '../../engine/evaluate';
+import { milestonePlans, usableFloat } from '../../engine/milestones';
 import { rippleEffect } from '../../engine/ripple';
 import { remainingTimedConflicts } from '../../engine/__tests__/fixtures';
-import { generateSeed, mondayOf, PLANTED } from './generate';
+import { generateSeed, MILESTONES, mondayOf, PLANTED } from './generate';
 
 const ANCHORS = ['2026-03-09', '2026-10-05', '2026-12-21', '2027-06-14'];
 const ZONES = ['UTC', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Pacific/Auckland'];
@@ -28,8 +29,8 @@ describe('seed data', () => {
   it('has the documented shape', () => {
     expect(ds.teams).toHaveLength(15);
     expect(ds.environments.map((e) => e.kind)).toEqual(['dev', 'staging-uat', 'prod']);
-    expect(ds.releases).toHaveLength(60);
-    expect(new Set(ds.releases.map((r) => r.id)).size).toBe(60);
+    expect(ds.releases).toHaveLength(80);
+    expect(new Set(ds.releases.map((r) => r.id)).size).toBe(80);
     expect(ds.windows.filter((w) => w.kind === 'blackout').length).toBeGreaterThanOrEqual(1);
     expect(ds.windows.filter((w) => w.kind === 'maintenance').length).toBeGreaterThanOrEqual(1);
     expect(ds.windows.filter((w) => w.kind === 'freeze').length).toBeGreaterThanOrEqual(1);
@@ -119,6 +120,38 @@ describe('seed data', () => {
     expect(longest).toBeGreaterThanOrEqual(2);
   });
 
+  it('has one milestone in each state, without adding a conflict', () => {
+    for (const timeZone of ZONES) {
+      const plans = milestonePlans(ds, { timeZone });
+      expect(plans.map((p) => [p.milestone.id, p.status])).toEqual([
+        ['ms-checkout-relaunch', 'tight'],
+        ['ms-mobile-launch', 'on-track'],
+        ['ms-partner-sso', 'late'],
+      ]);
+    }
+    expect(MILESTONES.map((m) => m.name)).toEqual(ds.milestones.map((m) => m.name));
+    const plans = milestonePlans(ds, { timeZone: 'UTC' });
+    // Checkout: the three production releases are the critical path, two hours to spare.
+    expect(plans[0]!.slackMs).toBe(2 * 3_600_000);
+    expect(plans[0]!.steps.filter((s) => s.critical).map((s) => s.releaseId)).toEqual([
+      'rel-m1-payments-prod',
+      'rel-m1-checkout-prod',
+      'rel-m1-cart-prod',
+    ]);
+    // Mobile: 5 days 1 hour on paper, but the freeze leaves 2 days 7 hours that can be used.
+    const android = plans[1]!.steps.find((s) => s.releaseId === 'rel-m2-android-prod')!;
+    expect(android.floatMs).toBe((5 * 24 + 1) * 3_600_000);
+    const usable = usableFloat(ds, android.releaseId, android.floatMs, { timeZone: 'UTC' });
+    expect(usable.usableMs).toBe((2 * 24 + 7) * 3_600_000);
+    expect(usable.limitedBy).toContain('Mobile app-store submission freeze');
+    // Partner: production is booked 22 hours after the due date.
+    expect(plans[2]!.slackMs).toBe(-22 * 3_600_000);
+  });
+
+  it('includes an all-day release', () => {
+    expect(ds.releases.filter((r) => r.allDay).map((r) => r.id)).toEqual(['rel-allday-observability']);
+  });
+
   it('uses only this reviewed, invented vocabulary (no real employers, clients, or people)', () => {
     // Every name-like string in the seed must appear in this list. Adding a string to the seed
     // fails this test until someone reviews it and adds it here.
@@ -129,6 +162,7 @@ describe('seed data', () => {
       ...ds.configItems.map((x) => x.name),
       ...ds.windows.map((x) => x.name),
       ...ds.bookings.flatMap((x) => [x.title, x.owner]),
+      ...ds.milestones.map((x) => x.name),
     ];
     expect([...new Set(names)].sort()).toEqual(
       [
@@ -149,6 +183,8 @@ describe('seed data', () => {
         // windows and bookings
         'Saturday production maintenance', 'Mobile app-store submission freeze', 'Quarter-end financial close',
         'Seasonal sale launch', 'Regression test cycle', 'QA Guild', 'Load test', 'Business UAT sign-off', 'Product',
+        // milestones
+        'Checkout relaunch go-live', 'Mobile app marketing launch', 'Partner single sign-on launch',
       ].filter((v, i, a) => a.indexOf(v) === i).sort(),
     );
 

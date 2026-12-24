@@ -63,7 +63,10 @@ test('moving a release that others depend on shows the ripple effect', async ({ 
   const ds = seed();
   // A chain root with at least two levels of dependents.
   const dependents = (id: string) => ds.dependencies.filter((d) => d.dependsOnReleaseId === id).map((d) => d.releaseId);
-  const root = ds.releases.find((r) => dependents(r.id).some((c) => dependents(c).length > 0) && !ds.dependencies.some((d) => d.releaseId === r.id))!;
+  // Not one of the planted releases: those already carry a conflict, which would muddy the diff.
+  const root = ds.releases.find(
+    (r) => !r.id.startsWith('rel-p') && dependents(r.id).some((c) => dependents(c).length > 0) && !ds.dependencies.some((d) => d.releaseId === r.id),
+  )!;
   const child = ds.releases.find((r) => r.id === dependents(root.id)[0])!;
   const grandchild = ds.releases.find((r) => r.id === dependents(child.id)[0])!;
 
@@ -81,8 +84,8 @@ test('moving a release that others depend on shows the ripple effect', async ({ 
   const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T14:00`;
   const end = new Date(later.getTime());
   end.setDate(end.getDate() + 1);
-  await dialog.getByLabel('End').fill(local(end));
-  await dialog.getByLabel('Start').fill(local(later));
+  await dialog.getByLabel('End', { exact: true }).fill(local(end));
+  await dialog.getByLabel('Start', { exact: true }).fill(local(later));
   await dialog.getByRole('button', { name: 'Preview impact' }).click();
   await expect(dialog.getByText(/This change adds/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();

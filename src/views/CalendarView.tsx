@@ -5,10 +5,11 @@ import listPlugin from '@fullcalendar/list';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { DAY, dayKey, formatRange, HOUR, iso, startOfLocalDay, toInterval } from '../domain/time';
+import { DAY, dayKey, formatRange, formatShort, formatTime, HOUR, iso, startOfLocalDay, toInterval } from '../domain/time';
 import type { Conflict, Id, Release, Window } from '../domain/types';
-import { stripDescription, WINDOW_LABEL } from './model';
+import { stripDescription, WINDOW_LABEL, type ChainMark } from './model';
 import { Strip } from './Strip';
+import type { Flag } from './Swimlane';
 
 export type CalendarMode = 'month' | 'week';
 
@@ -25,6 +26,10 @@ interface Props {
   conflictsFor: (releaseId: Id) => Conflict[];
   focusIds: Id[];
   draftIds: Id[];
+  flags: Flag[];
+  activeFlagId: Id | null;
+  marks: Map<Id, ChainMark>;
+  onFlag: (milestoneId: Id) => void;
   timeZone: string;
   /** Date to bring into view (changes when a conflict is focused). */
   focusDate: number | null;
@@ -53,7 +58,7 @@ function fcView(mode: CalendarMode, narrow: boolean) {
   return mode === 'month' ? 'dayGridMonth' : 'timeGridWeek';
 }
 
-export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, draftIds, timeZone, focusDate, onSelect, onMove }: Props) {
+export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, draftIds, flags, activeFlagId, marks, onFlag, timeZone, focusDate, onSelect, onMove }: Props) {
   const ref = useRef<FullCalendar>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const narrow = useNarrow();
@@ -107,8 +112,18 @@ export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, 
       editable: r.status !== 'completed' && r.status !== 'cancelled',
       extendedProps: { release: r },
     }));
-    return [...bands, ...items];
-  }, [releases, windows, mode, timeZone, narrow]);
+    // A milestone is a moment, so it is shown as a marker on its due day, not as a block of time.
+    const markers: EventInput[] = flags.map((f) => ({
+      id: `milestone:${f.id}`,
+      title: f.name,
+      start: dayKey(f.dueAt, timeZone),
+      allDay: true,
+      editable: false,
+      classNames: ['milestone-event'],
+      extendedProps: { flag: f },
+    }));
+    return [...bands, ...markers, ...items];
+  }, [releases, windows, flags, mode, timeZone, narrow]);
 
   const handleChange = (arg: EventDropArg | EventResizeDoneArg) => {
     const { event } = arg;
@@ -162,12 +177,24 @@ export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, 
         eventClick={(info) => {
           if (info.event.display === 'background' || info.event.extendedProps.window) return;
           info.jsEvent.preventDefault();
+          const flag = info.event.extendedProps.flag as Flag | undefined;
+          if (flag) return onFlag(flag.id);
           onSelect(info.event.id);
         }}
         eventContent={(arg) => {
           if (arg.event.display === 'background') return undefined;
           if (arg.event.extendedProps.window) {
             return <span className={`band-${(arg.event.extendedProps.window as Window).kind} block rounded-sm px-2 py-1 text-xs`}>{arg.event.title}</span>;
+          }
+          const flag = arg.event.extendedProps.flag as Flag | undefined;
+          if (flag) {
+            return (
+              <span className="milestone-chip" data-active={activeFlagId === flag.id || undefined}>
+                <span aria-hidden="true">◆</span>
+                <span className="truncate">{flag.name}</span>
+                <span className="ml-auto shrink-0 tabular-nums">{formatTime(flag.dueAt, timeZone)}</span>
+              </span>
+            );
           }
           const r = arg.event.extendedProps.release as Release;
           return (
@@ -176,6 +203,7 @@ export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, 
               conflicts={conflictsFor(r.id)}
               focused={focusIds.includes(r.id)}
               draft={draftIds.includes(r.id)}
+              mark={marks.get(r.id)}
               timeLabel={arg.timeText || undefined}
             />
           );
@@ -192,9 +220,24 @@ export function CalendarView({ mode, releases, windows, conflictsFor, focusIds, 
             return;
           }
           if (arg.event.extendedProps.window) return;
+          const flag = arg.event.extendedProps.flag as Flag | undefined;
+          if (flag) {
+            const label = `Milestone: ${flag.name}, due ${formatShort(flag.dueAt, timeZone)}. ${flag.status}. Select to show its path.`;
+            arg.el.setAttribute('tabindex', '0');
+            arg.el.setAttribute('role', 'button');
+            arg.el.setAttribute('aria-label', label);
+            arg.el.setAttribute('title', label);
+            arg.el.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onFlag(flag.id);
+              }
+            });
+            return;
+          }
           const r = arg.event.extendedProps.release as Release;
           const when = formatRange(toInterval(r, timeZone), timeZone);
-          const desc = stripDescription(r, conflictsFor(r.id), when);
+          const desc = stripDescription(r, conflictsFor(r.id), when, marks.get(r.id));
           arg.el.setAttribute('tabindex', '0');
           arg.el.setAttribute('role', 'button');
           arg.el.setAttribute('aria-label', desc);
