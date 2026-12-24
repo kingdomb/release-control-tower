@@ -63,6 +63,12 @@ await p.emulateMedia({ media: 'print' });
 await p.screenshot({ path: `${OUT}/cab-agenda.png`, fullPage: true });
 await p.close();
 
+p = await page(1280, 1500);
+await p.getByRole('button', { name: 'DORA metrics' }).click();
+await p.getByRole('heading', { level: 1, name: 'DORA metrics' }).waitFor();
+await p.screenshot({ path: `${OUT}/dora.png` });
+await p.close();
+
 p = await page(390, 844);
 await p.screenshot({ path: `${OUT}/phone.png` });
 await p.close();

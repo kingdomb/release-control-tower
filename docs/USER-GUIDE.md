@@ -34,7 +34,7 @@ It only warns. It never stops you from saving a change. For each warning it sugg
 
 ## The screen
 
-- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, User guide, Load demo data, Clear all data. On smaller screens these are inside the menu button.
+- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, User guide, Load demo data, Clear all data. On smaller screens these are inside the menu button.
 - **Toolbar.** Choose a view, filter to one team, and choose a milestone to show its path.
 - **Calendar.** The main area. Each release is a strip.
 - **Conflict panel.** The right-hand column. On a small screen, select the conflict count to open it.
@@ -179,6 +179,31 @@ A milestone whose path contains a circle shows **Cannot be planned** until the c
 
 Use the arrows to change week, and **Print agenda** to print.
 
+## DORA metrics
+
+DORA metrics are four widely used measures of how well a team ships software. Two measure speed and two measure stability. Select **DORA metrics** in the header to open the page.
+
+| Metric | Plain meaning | Better |
+| --- | --- | --- |
+| Deployment Frequency | How often changes reach production. | Higher |
+| Lead Time for Changes | How long a change waits between being written and running in production. | Lower |
+| Mean Time to Recovery (MTTR) | How long service takes to come back after a deployment breaks it. | Lower |
+| Change Failure Rate | How many deployments out of every hundred cause a failure in production. | Lower |
+
+The page compares two periods:
+
+- **Baseline:** the 12 weeks before releases were planned on a shared calendar.
+- **Tracked:** the 12 weeks since.
+
+What you see:
+
+- **Four tiles.** Each shows the tracked figure, the baseline figure, and whether the change is better or worse and by how much.
+- **A bar graph,** one bar per week for all 24 weeks. Choose which metric to chart with the buttons above it. Grey bars are baseline weeks and blue bars are tracked weeks. The dashed line is the baseline average. Hover a bar for its exact figure.
+- **Two pie charts:** how deployments turned out in each period. Succeeded, failed but restored within four hours, or failed and took longer.
+- **A table** of every weekly figure, under "Weekly figures as a table".
+
+**Every number on this page is mock data.** It is invented to show what improvement looks like. See the limitations below.
+
 ## Bringing in your own schedule
 
 1. Select **Import**, then **Download CSV template**.
@@ -248,6 +273,15 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **Shared systems are not part of the critical path.** If two releases touch related systems but neither waits for the other, the ripple effect lists them, but the milestone sums ignore them.
 - **"Tight" is fixed at less than one day.** You cannot change that threshold.
 - **A milestone with a circular dependency cannot be calculated** until the circle is removed.
+
+### DORA metrics
+
+- **The DORA page shows mock data only.** It is invented sample history. It is not worked out from your schedule, and it does not change when you edit, import or clear releases.
+- **You cannot load your own deployment history yet.** The sums are real and tested, but there is no import for them.
+- **The periods are fixed:** 12 baseline weeks and 12 tracked weeks, ending with last week. Weeks begin on Monday in UTC.
+- **There are no industry benchmark bands.** The page compares you with your own baseline, not with "elite" or "high" performers.
+- **It is one figure for the whole organisation.** There is no breakdown by team or product.
+- **Lead time uses the middle value and MTTR uses the average.** One very slow recovery can pull MTTR up a lot in a week with few failures.
 
 ### Time zones
 

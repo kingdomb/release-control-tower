@@ -33,6 +33,7 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | `.ics` export for all teams or one team | Export .ics |
 | Printable weekly CAB agenda for a Minimum Viable CAB | CAB agenda |
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
+| DORA metrics page: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate for a baseline and the period since, with a weekly bar graph and outcome pie charts (mock data) | DORA metrics |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |
@@ -41,6 +42,8 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | ![What-if after dragging a release into a blackout](docs/screenshots/what-if-blackout.png) | ![Phone layout](docs/screenshots/phone.png) |
 | ![A milestone's path on the timeline, critical-path releases numbered](docs/screenshots/milestone-path.png) | ![Milestones dialog: status, spare time, critical path](docs/screenshots/milestones.png) |
 | ![Release details: spare time, and how much of it a freeze leaves usable](docs/screenshots/spare-time.png) | ![Weekly CAB agenda](docs/screenshots/cab-agenda.png) |
+
+![DORA metrics: four tiles, weekly bar graph, and outcome pie charts for baseline and tracked periods](docs/screenshots/dora.png)
 
 ## The five rules
 
@@ -128,6 +131,7 @@ src/
   engine/        five rules, ripple effect, slot finder, milestones + critical path, evaluate + diff  (pure, unit-tested)
   data/          DataSource interface, LocalDataSource, seed generator, CSV/JSON import
   export/        .ics feed, CAB agenda model
+  dora/          the four DORA metrics (pure, unit-tested) and the mock deployment history
   state/         store: committed data, what-if draft, undo history
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
   components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.2.0] - 2026-12-24
 
-Milestones and the critical path, an in-app user guide, and a larger demo.
+Milestones and the critical path, DORA metrics, an in-app user guide, and a larger demo.
 
 ### Added
 - **Milestones.** A dated goal with the releases that must be finished for it. The app adds
@@ -23,6 +23,10 @@ Milestones and the critical path, an in-app user guide, and a larger demo.
 - Release details: add and remove the releases a release waits for; choose its milestone.
 - Import: `milestone` and `milestone_due` columns; milestones in the JSON dataset format.
   `.ics` export includes milestone due dates.
+- **DORA metrics page.** Deployment Frequency, Lead Time for Changes, Mean Time to Recovery, and
+  Change Failure Rate for a 12-week baseline and the 12 weeks tracked since: four tiles with the
+  change against baseline, a weekly bar graph for any of the four, pie charts of deployment
+  outcomes, and a table of every figure. The deployment history is mock data and says so.
 - **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of
   limitations. The same file opens inside the app from the header.
 - Demo data: 80 releases (was 60), three milestones (one tight, one on track, one late), and an
