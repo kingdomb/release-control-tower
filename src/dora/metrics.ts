@@ -1,4 +1,7 @@
 import { DAY } from '../domain/time';
+import type { Deployment } from '../domain/types';
+
+export type { Deployment };
 
 /**
  * The four DORA metrics, from a list of production deployments.
@@ -10,18 +13,6 @@ import { DAY } from '../domain/time';
  *
  * Pure functions: the same deployments always give the same numbers.
  */
-export interface Deployment {
-  id: string;
-  /** When it reached production. ISO 8601 instant. */
-  at: string;
-  /** Hours from the first commit of the change to production. */
-  leadTimeHours: number;
-  /** It caused a failure in production (an incident, a rollback, or a hotfix). */
-  failed: boolean;
-  /** Hours until service was restored. Only for failed deployments. */
-  restoreHours?: number;
-}
-
 export type MetricKey = 'frequency' | 'leadTime' | 'failureRate' | 'mttr';
 
 export interface DoraSummary {
@@ -29,11 +20,11 @@ export interface DoraSummary {
   failed: number;
   /** Deployments per week. */
   frequency: number;
-  /** Median hours; null with no deployments. */
+  /** Median hours; null when no deployment has a lead time. */
   leadTime: number | null;
   /** 0-1; null with no deployments. */
   failureRate: number | null;
-  /** Mean hours to restore; null with no failures. */
+  /** Mean hours to restore; null when no failure has a restore time. */
   mttr: number | null;
 }
 
@@ -58,12 +49,14 @@ export function median(values: number[]): number | null {
 /** The four metrics for `deployments`, which span `weeks` weeks. */
 export function summarize(deployments: Deployment[], weeks: number): DoraSummary {
   const failures = deployments.filter((d) => d.failed);
-  const restores = failures.map((d) => d.restoreHours ?? 0);
+  // A failure with no restore time yet is still a failure, but cannot be averaged.
+  const restores = failures.flatMap((d) => (d.restoreHours === undefined ? [] : [d.restoreHours]));
+  const leads = deployments.flatMap((d) => (d.leadTimeHours === null ? [] : [d.leadTimeHours]));
   return {
     deployments: deployments.length,
     failed: failures.length,
     frequency: weeks > 0 ? deployments.length / weeks : 0,
-    leadTime: median(deployments.map((d) => d.leadTimeHours)),
+    leadTime: median(leads),
     failureRate: deployments.length ? failures.length / deployments.length : null,
     mttr: restores.length ? restores.reduce((a, b) => a + b, 0) / restores.length : null,
   };

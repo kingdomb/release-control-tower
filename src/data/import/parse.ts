@@ -59,9 +59,23 @@ export function parseFile(name: string, text: string): ParsedFile {
 export function validateDataset(input: Partial<Dataset>): ParsedFile {
   const ds: Dataset = { ...emptyDataset(), ...input };
   for (const key of Object.keys(emptyDataset()) as (keyof Dataset)[]) {
-    if (!Array.isArray(ds[key])) return { kind: 'error', message: `"${key}" must be a list.` };
+    if (key !== 'dora' && !Array.isArray(ds[key])) return { kind: 'error', message: `"${key}" must be a list.` };
   }
   const errors: string[] = [];
+  const deployments = ds.deployments.filter((d, i) => {
+    const ok =
+      !!d && typeof d === 'object' && !!d.id && typeof d.at === 'string' && !Number.isNaN(Date.parse(d.at)) && typeof d.failed === 'boolean' &&
+      (d.leadTimeHours === null || (typeof d.leadTimeHours === 'number' && d.leadTimeHours >= 0)) &&
+      (d.restoreHours === undefined || (typeof d.restoreHours === 'number' && d.restoreHours >= 0));
+    if (!ok) errors.push(`deployments[${i}] ("${d?.id ?? '?'}") needs an id, a valid "at" date-time, failed true or false, and leadTimeHours as a number or null.`);
+    return ok;
+  });
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const base = ds.dora?.baseline;
+  const dora = {
+    trackingStart: typeof ds.dora?.trackingStart === 'string' && !Number.isNaN(Date.parse(ds.dora.trackingStart)) ? ds.dora.trackingStart : null,
+    baseline: base && num(base.frequency) && num(base.leadTimeHours) && num(base.failureRate) && base.failureRate <= 1 && num(base.mttrHours) ? base : null,
+  };
   const products = new Set(ds.products.map((p) => p.id));
   const envs = new Set(ds.environments.map((e) => e.id));
   const teams = new Set(ds.teams.map((t) => t.id));
@@ -117,7 +131,7 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
   });
   return {
     kind: 'dataset',
-    dataset: { ...ds, releases, windows, dependencies, milestones, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
+    dataset: { ...ds, releases, windows, dependencies, milestones, deployments, dora, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
     errors,
   };
 }

@@ -10,12 +10,25 @@ It only warns. It never stops you from saving a change. For each warning it sugg
 
 ## Quick start
 
-1. Open the app. The first time, it loads made-up demo data for a fictional online shop. A banner at the top says so.
-2. Look at the right-hand column. It lists every problem the app found (a "conflict").
-3. Select **Show on calendar** on a conflict to jump to the releases involved.
-4. Select one of the **Move to …** suggestions to try a fix. Nothing is saved yet: the app shows a preview.
-5. Select **Keep change** to save the fix, or **Discard** to throw it away.
-6. Select **Clear and start empty** in the banner when you are ready to load your own schedule with **Import**.
+The first time you open the app it shows a **demo**: made-up data for a fictional online shop. A banner at the top says so. The demo is for looking around.
+
+### Looking around the demo
+
+1. Look at the right-hand column. It lists every problem the app found (a "conflict").
+2. Select **Show on calendar** on a conflict to jump to the releases involved.
+3. Select one of the **Move to …** suggestions to try a fix. Nothing is saved yet: the app shows a preview.
+4. Select **Keep change** to save the fix, or **Discard** to throw it away.
+
+### Using it for real
+
+1. Select **Go live: clear demo data** in the banner. Every piece of demo data is removed: releases, teams, windows, milestones, and the invented DORA history. From then on the app only holds what you put in.
+2. Select **New release**. Type a title, name the team and product (they are created for you), choose the environment and the times, and select **Add release**.
+3. Select **Set up**, then **Windows**, and add your maintenance windows, blackouts and freezes.
+4. Carry on adding releases. Conflicts appear as soon as two things clash.
+5. When a release has run, open it, set **Status** to Completed, and fill in **How it went**. That feeds the DORA metrics.
+6. Now and then, select **Set up**, **Your data**, **Download all data** to keep a backup.
+
+If you already have a schedule in a spreadsheet, use **Import** instead of step 2.
 
 ## Words used in this guide
 
@@ -34,8 +47,8 @@ It only warns. It never stops you from saving a change. For each warning it sugg
 
 ## The screen
 
-- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, User guide, Load demo data, Clear all data. On smaller screens these are inside the menu button.
-- **Toolbar.** Choose a view, filter to one team, and choose a milestone to show its path.
+- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, Set up, User guide. On smaller screens these are inside the menu button.
+- **Toolbar.** Add a release, choose a view, filter to one team, and choose a milestone to show its path.
 - **Calendar.** The main area. Each release is a strip.
 - **Conflict panel.** The right-hand column. On a small screen, select the conflict count to open it.
 
@@ -103,10 +116,26 @@ The What-if box then shows:
 
 **Keep change** saves it. **Discard** forgets it. **Undo** reverses the last saved change.
 
+## Adding and removing releases
+
+- **New release** (toolbar) adds one. Choose an existing team and product, or choose **New team…** or **New product…** and type a name. The three environments (Dev, Staging/UAT, Production) are created the first time you use them.
+- After you add it, its details open so you can fill in the rest.
+- **Delete release**, at the bottom of the release details, removes it along with its links to other releases. **Undo** brings it back.
+
+## Set up: teams, windows, bookings and your data
+
+Select **Set up** in the header.
+
+- **Teams and products.** Add them here, or let New release create them. A product can be removed once it has no releases, and a team once it has no products.
+- **Windows.** Add a maintenance window, a blackout or a freeze: a name, from and until, and which environment and team it applies to. Each window is one stretch of time, so a weekly slot is one window per week.
+- **Bookings.** Reserve an environment for something that is not a release, such as a test cycle.
+- **Your data.** Download a backup of everything, clear everything, or load the demo.
+
 ## Release details
 
 Select any strip to open its details.
 
+- **How it went:** shown once Status is Completed. When work began, whether it caused a failure in production, and when service was restored. See DORA metrics below.
 - **Schedule:** title, product, environment, times, change class, status, and the milestone it must be finished for.
 - **Change request:** five fields. A Normal or Emergency change needs a rollback plan and a test plan.
 - **Dependencies:** the releases this one waits for. Remove a link, or add one from the list.
@@ -190,19 +219,34 @@ DORA metrics are four widely used measures of how well a team ships software. Tw
 | Mean Time to Recovery (MTTR) | How long service takes to come back after a deployment breaks it. | Lower |
 | Change Failure Rate | How many deployments out of every hundred cause a failure in production. | Lower |
 
-The page compares two periods:
+### Where the numbers come from
 
-- **Baseline:** the 12 weeks before releases were planned on a shared calendar.
-- **Tracked:** the 12 weeks since.
+Every **Production release whose status is Completed** counts as one deployment. Nothing else is needed for Deployment Frequency. For the other three, record how it went:
 
-What you see:
+1. Open the release after it has run and set **Status** to Completed.
+2. Under **How it went**, fill in **Work began**. Lead time runs from there to when the release finished.
+3. If it caused a failure in production, tick the box and fill in **Service restored**. Time to recovery runs from when the release finished to there.
+4. Preview and save. The DORA page updates straight away.
 
-- **Four tiles.** Each shows the tracked figure, the baseline figure, and whether the change is better or worse and by how much.
-- **A bar graph,** one bar per week for all 24 weeks. Choose which metric to chart with the buttons above it. Grey bars are baseline weeks and blue bars are tracked weeks. The dashed line is the baseline average. Hover a bar for its exact figure.
-- **Two pie charts:** how deployments turned out in each period. Succeeded, failed but restored within four hours, or failed and took longer.
+Releases to Dev or Staging/UAT never count, and neither does a release that is still planned or approved.
+
+### The baseline
+
+A baseline is what your figures are compared with. Open **Baseline settings** on the DORA page:
+
+- **Tracking began on:** deployments from this date are "tracked". Leave it blank to track everything you record.
+- **The four figures:** type what they were before you began, if you know them. Fill in all four or none.
+
+If you leave the figures blank and you have deployments from before the tracking date, those earlier deployments are the baseline instead.
+
+### What you see
+
+- **Four tiles.** Each shows the tracked figure, the baseline, and whether the change is better or worse and by how much.
+- **A bar graph,** one bar per week. Choose the metric with the buttons above it. Blue bars are tracked weeks; grey bars are baseline weeks when the baseline comes from history. The dashed line is the baseline. Hover a bar for its exact figure.
+- **Pie charts:** how deployments turned out. Succeeded, failed but restored within four hours, or failed and took longer.
 - **A table** of every weekly figure, under "Weekly figures as a table".
 
-**Every number on this page is mock data.** It is invented to show what improvement looks like. See the limitations below.
+In the demo, the deployment history is invented: 12 baseline weeks and 12 tracked weeks. Going live removes it.
 
 ## Bringing in your own schedule
 
@@ -222,10 +266,11 @@ What you see:
 | `milestone` | The name of the milestone this release must be finished for. |
 | `milestone_due` | When that milestone is due. Needed on at least one row for a new milestone. A plain date means the end of that day. |
 
-The **JSON template** shows the full format, including windows, bookings and milestones. A JSON file is the only way to load windows and bookings.
+The **JSON template** shows the full format, including windows, bookings and milestones. A backup made with **Download all data** is the same format and can be imported the same way.
 
 ## Getting the schedule out
 
+- **Set up, Your data, Download all data** saves everything in one file. Use it as a backup, or to move to another browser with Import.
 - **Export .ics** downloads a calendar file for all teams or one team. Open it in Outlook, Google Calendar or Apple Calendar. It contains the releases, the windows and the milestone due dates.
 - **CAB agenda** and **User guide** both have a print button.
 
@@ -243,14 +288,17 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 ### Your data
 
 - **It lives in this browser only.** There are no accounts and nothing is sent to a server. A colleague cannot see your schedule, and another browser or computer will not have it.
-- **Clearing your browser's site data deletes it.** There is no backup. Keep the file you imported.
+- **Clearing your browser's site data deletes it.** Nothing is backed up for you. Download a backup from Set up, Your data.
 - **Undo is short-lived.** It remembers up to 50 changes and forgets them when you reload the page.
 - **The demo data moves.** It is rebuilt around the current week each time you load it.
 
 ### What you can and cannot edit
 
-- **New releases come from Import only.** You can edit, move and link releases on screen, but not create or delete one.
-- **Windows, bookings, teams, products and environments come from Import only.** Windows and bookings need a JSON file.
+- **Windows and bookings can be added and removed, not edited.** To change one, remove it and add it again.
+- **A window is one stretch of time.** There is no "every Saturday". Add one per week, or import them.
+- **Whole-day releases and whole-day windows can only come from Import.** On screen, everything has a time.
+- **The systems a release touches can only come from Import.** So can the links between systems ("the app depends on the database").
+- **Teams and products cannot be renamed.** Add a new one and move the releases, or re-import.
 - **There are exactly three kinds of environment:** Dev, Staging/UAT and Production.
 - **Whole-day releases cannot be dragged on the timeline.** Edit their dates in the release details. Completed and cancelled releases cannot be dragged in the month and week views.
 
@@ -276,12 +324,16 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 
 ### DORA metrics
 
-- **The DORA page shows mock data only.** It is invented sample history. It is not worked out from your schedule, and it does not change when you edit, import or clear releases.
-- **You cannot load your own deployment history yet.** The sums are real and tested, but there is no import for them.
-- **The periods are fixed:** 12 baseline weeks and 12 tracked weeks, ending with last week. Weeks begin on Monday in UTC.
+- **You record outcomes by hand.** The app cannot see your pipeline or your incidents. A figure is only as good as what was typed into "How it went".
+- **A deployment is a completed Production release.** If a release is never marked Completed, it is never counted. If several changes ship in one release, they count as one.
+- **Recovery is measured from when the release finished,** not from when the failure was noticed.
+- **A release with no "Work began" is left out of lead time,** and a failure with no "Service restored" is left out of time to recovery. Both still count for frequency and failure rate.
+- **Early figures jump around.** With one or two deployments, a single failure is a 50% or 100% failure rate. Give it a few weeks.
+- **Weeks begin on Monday in UTC.** The current week appears once it has a deployment in it. The bar graph shows at most 24 weeks.
+- **Earlier deployment history can only be loaded from a JSON file.** There is no spreadsheet import for it. Typing the four baseline figures is the simple alternative.
 - **There are no industry benchmark bands.** The page compares you with your own baseline, not with "elite" or "high" performers.
 - **It is one figure for the whole organisation.** There is no breakdown by team or product.
-- **Lead time uses the middle value and MTTR uses the average.** One very slow recovery can pull MTTR up a lot in a week with few failures.
+- **Lead time uses the middle value and time to recovery uses the average.** One very slow recovery can pull the average up a lot in a week with few failures.
 
 ### Time zones
 

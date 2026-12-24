@@ -12,6 +12,8 @@ Filter it to one team and it becomes a **regular release calendar**. Both are th
 
 Built to demonstrate release-management practice: ITIL change classes, a minimum viable CAB, guardrail windows, and a project that ships under the same release discipline it models (gated CI, semantic versions, a changelog, a go/no-go checklist, and a rollback runbook).
 
+> **Demo or live.** The app opens on a demo. **Go live: clear demo data** in the banner removes all of it, and from then on everything on screen, including the DORA metrics, comes from what you enter or import.
+>
 > The demo loads **synthetic data** for a fictional online retailer. No team, product, or release refers to a real organisation or person. A banner says so whenever it is loaded, with one click to clear it and start empty.
 
 ![Integrated month view with the conflict panel](docs/screenshots/integrated-month.png)
@@ -33,7 +35,8 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | `.ics` export for all teams or one team | Export .ics |
 | Printable weekly CAB agenda for a Minimum Viable CAB | CAB agenda |
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
-| DORA metrics page: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate for a baseline and the period since, with a weekly bar graph and outcome pie charts (mock data) | DORA metrics |
+| Add and delete releases on screen; set up teams, products, maintenance windows, blackouts, freezes, and bookings; back up and restore everything | New release, Set up |
+| DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, with a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |
@@ -131,7 +134,7 @@ src/
   engine/        five rules, ripple effect, slot finder, milestones + critical path, evaluate + diff  (pure, unit-tested)
   data/          DataSource interface, LocalDataSource, seed generator, CSV/JSON import
   export/        .ics feed, CAB agenda model
-  dora/          the four DORA metrics (pure, unit-tested) and the mock deployment history
+  dora/          the four DORA metrics and the report built from completed releases (pure, unit-tested); demo history
   state/         store: committed data, what-if draft, undo history
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
   components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide

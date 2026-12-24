@@ -6,7 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.2.0] - 2026-12-24
 
-Milestones and the critical path, DORA metrics, an in-app user guide, and a larger demo.
+Milestones and the critical path, DORA metrics from your own releases, everything needed to run a
+schedule from an empty start, an in-app user guide, and a larger demo.
 
 ### Added
 - **Milestones.** A dated goal with the releases that must be finished for it. The app adds
@@ -23,10 +24,19 @@ Milestones and the critical path, DORA metrics, an in-app user guide, and a larg
 - Release details: add and remove the releases a release waits for; choose its milestone.
 - Import: `milestone` and `milestone_due` columns; milestones in the JSON dataset format.
   `.ics` export includes milestone due dates.
-- **DORA metrics page.** Deployment Frequency, Lead Time for Changes, Mean Time to Recovery, and
-  Change Failure Rate for a 12-week baseline and the 12 weeks tracked since: four tiles with the
-  change against baseline, a weekly bar graph for any of the four, pie charts of deployment
-  outcomes, and a table of every figure. The deployment history is mock data and says so.
+- **Usable from an empty start.** New release (creating its team, product and environment on the
+  way), delete release, and a Set up dialog for teams, products, maintenance windows, blackouts,
+  freezes and bookings. Before, all of these could only come from an import.
+- **Go live.** The demo banner clears every piece of demo data, including the invented deployment
+  history, and the empty schedule explains the first steps.
+- **DORA metrics page, from real data.** Deployment Frequency, Lead Time for Changes, Mean Time to
+  Recovery, and Change Failure Rate. Every completed Production release counts as a deployment;
+  "How it went" in the release details records when work began, whether it failed, and when
+  service was restored. Four tiles with the change against baseline, a weekly bar graph for any
+  of the four, pie charts of deployment outcomes, and a table of every figure.
+- **DORA baseline.** Type the four figures from before you began, or let deployments from before a
+  tracking date be the baseline. The demo ships 12 baseline and 12 tracked weeks of invented history.
+- **Backup.** Set up, Your data downloads everything as one JSON file that Import restores.
 - **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of
   limitations. The same file opens inside the app from the header.
 - Demo data: 80 releases (was 60), three milestones (one tight, one on track, one late), and an
@@ -36,9 +46,10 @@ Milestones and the critical path, DORA metrics, an in-app user guide, and a larg
 - **Circular dependencies** (A waits for B, B waits for A) are now reported once by the
   dependency-order rule, with an instruction to remove a link. Before, they showed as ordinary
   ordering conflicts whose suggested moves could never work.
-- Stored data is now schema version 2. A schedule saved by 0.1.x is upgraded on load; stored demo
-  data is replaced by the new demo.
-- The header actions move into the menu below 1280px (was 1024px) to make room for two more.
+- Stored data is now schema version 3. A schedule saved by an earlier version is upgraded on load;
+  stored demo data is replaced by the new demo.
+- The header actions move into the menu below 1280px (was 1024px). "Load demo data" and "Clear all
+  data" moved into Set up, Your data.
 
 ## [0.1.1] - 2026-10-07
 

@@ -25,6 +25,7 @@ import type {
   Team,
   Window,
 } from '../../domain/types';
+import { mockDora } from '../../dora/mock';
 import { slotIsClear } from '../../engine/suggest';
 import { mulberry32, type Prng } from './prng';
 
@@ -432,6 +433,9 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
   const c: Ctx = { anchor, rng: mulberry32(opts.seed ?? SEED) };
   const total = opts.releaseCount ?? 80;
 
+  // Deployment history for the DORA metrics: 12 baseline weeks, then 12 tracked weeks up to this one.
+  const history = mockDora(new Date(anchor));
+
   const planted = plantedReleases(c);
   const programme = milestoneReleases(c);
   const fixed = [...planted.releases, ...programme.releases];
@@ -446,6 +450,8 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     dependencies: [...planted.dependencies, ...programme.dependencies],
     changeRequests: [],
     milestones: programme.milestones,
+    deployments: history.deployments,
+    dora: { trackingStart: iso(history.trackedStart), baseline: null },
   };
   for (const r of fixed) {
     const cr = changeRequestFor(c, r);

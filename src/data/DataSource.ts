@@ -1,7 +1,10 @@
 import type { Dataset } from '../domain/types';
 
-/** 2: datasets gained `milestones` and releases an optional `milestoneId`. */
-export const SCHEMA_VERSION = 2;
+/**
+ * 2: datasets gained `milestones` and releases an optional `milestoneId`.
+ * 3: datasets gained `deployments` and `dora`; releases gained outcome fields.
+ */
+export const SCHEMA_VERSION = 3;
 
 export interface StoredState {
   version: typeof SCHEMA_VERSION;

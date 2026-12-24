@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 test('CSV import: the downloaded template loads, and bad rows are rejected with clear messages', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Clear and start empty' }).click();
+  await page.getByRole('button', { name: 'Go live: clear demo data' }).click();
   await expect(page.getByRole('heading', { name: 'No releases scheduled' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Synthetic demo data' })).toHaveCount(0);
 

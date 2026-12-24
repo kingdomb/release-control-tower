@@ -8,7 +8,9 @@ import { GuideView } from './components/GuideView';
 import { Header, type HeaderAction } from './components/Header';
 import { ImportDialog } from './components/ImportDialog';
 import { MilestonesDialog } from './components/MilestonesDialog';
+import { NewReleaseDialog } from './components/NewReleaseDialog';
 import { ReleaseDrawer } from './components/ReleaseDrawer';
+import { SetupDialog } from './components/SetupDialog';
 import { MilestonePathControl, ScopeControls, ViewSwitcher, type ViewMode } from './components/Toolbar';
 import { useOverlay } from './components/useOverlay';
 import { WhatIfBar } from './components/WhatIfBar';
@@ -74,7 +76,7 @@ export default function App() {
   );
 
   const [openId, setOpenId] = useState<Id | null>(null);
-  const [dialog, setDialog] = useState<'import' | 'export' | 'milestones' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'export' | 'milestones' | 'new' | 'setup' | null>(null);
   const [cabOpen, setCabOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [doraOpen, setDoraOpen] = useState(false);
@@ -145,9 +147,8 @@ export default function App() {
     { id: 'cab', label: 'CAB agenda', onClick: () => setCabOpen(true), disabled: !committed.releases.length },
     { id: 'milestones', label: 'Milestones', onClick: () => setDialog('milestones') },
     { id: 'dora', label: 'DORA metrics', onClick: () => setDoraOpen(true) },
+    { id: 'setup', label: 'Set up', onClick: () => setDialog('setup') },
     { id: 'guide', label: 'User guide', onClick: () => setGuideOpen(true) },
-    { id: 'demo', label: 'Load demo data', onClick: store.loadDemo },
-    { id: 'clear', label: 'Clear all data', onClick: store.clearAll, tone: 'danger', disabled: !committed.releases.length },
   ];
 
   if (!store.loaded) {
@@ -155,7 +156,7 @@ export default function App() {
   }
 
   if (doraOpen) {
-    return <DoraView onClose={() => setDoraOpen(false)} />;
+    return <DoraView ds={committed} timeZone={tz} isDemo={store.isDemo} onCommit={store.commit} onClose={() => setDoraOpen(false)} />;
   }
 
   if (guideOpen) {
@@ -188,6 +189,9 @@ export default function App() {
 
       <div className="no-print border-b border-rule bg-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-end gap-3 px-4 py-3">
+          <button type="button" className="btn btn-primary" onClick={() => setDialog('new')}>
+            New release
+          </button>
           <ViewSwitcher value={view} onChange={setView} />
           <ScopeControls ds={committed} scope={scope} onChange={changeScope} lastTeamId={lastTeamId} />
           <MilestonePathControl ds={ds} value={pathPlan ? pathId : null} onChange={showPath} />
@@ -226,7 +230,7 @@ export default function App() {
             </div>
           )}
           {committed.releases.length === 0 && !draft ? (
-            <EmptyState onLoadDemo={store.loadDemo} onImport={() => setDialog('import')} />
+            <EmptyState onNew={() => setDialog('new')} onSetup={() => setDialog('setup')} onLoadDemo={store.loadDemo} onImport={() => setDialog('import')} />
           ) : lanes ? (
             <Swimlane
               title={view === 'timeline' ? 'Timeline by team' : 'Environment bookings'}
@@ -298,6 +302,32 @@ export default function App() {
         />
       )}
       {dialog === 'export' && <ExportDialog ds={committed} initialTeamId={scope.teamId} onClose={() => setDialog(null)} />}
+
+      {dialog === 'new' && (
+        <NewReleaseDialog
+          ds={committed}
+          initialTeamId={scope.teamId}
+          onClose={() => setDialog(null)}
+          onCreate={(dataset, label, id) => {
+            store.setDraft(null);
+            store.commit(dataset, label);
+            setDialog(null);
+            focusOn([id]);
+            setOpenId(id);
+          }}
+        />
+      )}
+      {dialog === 'setup' && (
+        <SetupDialog
+          ds={committed}
+          timeZone={tz}
+          isDemo={store.isDemo}
+          onCommit={store.commit}
+          onLoadDemo={store.loadDemo}
+          onClearAll={store.clearAll}
+          onClose={() => setDialog(null)}
+        />
+      )}
 
       {dialog === 'milestones' && (
         <MilestonesDialog
@@ -403,15 +433,30 @@ function Legend() {
   );
 }
 
-function EmptyState({ onLoadDemo, onImport }: { onLoadDemo: () => void; onImport: () => void }) {
+function EmptyState({ onNew, onSetup, onLoadDemo, onImport }: { onNew: () => void; onSetup: () => void; onLoadDemo: () => void; onImport: () => void }) {
   return (
     <section className="rounded border border-dashed border-rule bg-white p-8">
       <h2 className="font-cond text-2xl font-semibold">No releases scheduled</h2>
-      <p className="mt-2 max-w-prose text-sm text-ink-soft">
-        Import your team's schedule from a CSV or JSON file, or load the synthetic demo to see conflict detection at work.
-      </p>
+      <p className="mt-2 max-w-prose text-sm text-ink-soft">This is your own schedule, and it is empty. To begin:</p>
+      <ol className="mt-2 max-w-prose list-decimal space-y-1 pl-6 text-sm">
+        <li>
+          <strong>Add a release.</strong> Its team, product and environment are created as you go.
+        </li>
+        <li>
+          <strong>Set up your windows.</strong> Add the maintenance windows, blackouts and freezes that releases must respect.
+        </li>
+        <li>
+          <strong>Record how each release went</strong> once it has run. That is what the DORA metrics count.
+        </li>
+      </ol>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" onClick={onImport}>
+        <button type="button" className="btn btn-primary" onClick={onNew}>
+          Add a release
+        </button>
+        <button type="button" className="btn" onClick={onSetup}>
+          Set up windows and teams
+        </button>
+        <button type="button" className="btn" onClick={onImport}>
           Import a schedule
         </button>
         <button type="button" className="btn" onClick={onLoadDemo}>

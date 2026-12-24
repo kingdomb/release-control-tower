@@ -1,7 +1,6 @@
 import { DAY, HOUR, iso } from '../domain/time';
-import { mondayOf } from '../data/seed/generate';
 import { mulberry32 } from '../data/seed/prng';
-import type { Deployment } from './metrics';
+import type { Deployment } from '../domain/types';
 
 /**
  * Mock deployment history for the DORA page. Nothing here is measured: it is invented,
@@ -28,6 +27,13 @@ export interface DoraData {
 }
 
 const WEEK = 7 * DAY;
+
+/** Monday 00:00 UTC of the week containing `t`. */
+export const weekStart = (t: number) => {
+  const d = new Date(t);
+  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return day - ((new Date(day).getUTCDay() + 6) % 7) * DAY;
+};
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
 /** Where each measure starts (baseline) and where it ends up (last tracked week). */
@@ -35,7 +41,7 @@ const FROM = { perWeek: 7, failureRate: 0.28, leadHours: 9 * 24, restoreHours: 2
 const TO = { perWeek: 21, failureRate: 0.08, leadHours: 40, restoreHours: 2.5 };
 
 export function mockDora(now: Date = new Date(), seed = DORA_SEED): DoraData {
-  const end = mondayOf(now).getTime();
+  const end = weekStart(now.getTime());
   const trackedStart = end - TRACKED_WEEKS * WEEK;
   const baselineStart = trackedStart - BASELINE_WEEKS * WEEK;
   const rng = mulberry32(seed);

@@ -18,14 +18,16 @@ interface BarProps {
   /** Average of the baseline bars, drawn as a dashed reference line. */
   reference: { value: number; text: string } | null;
   format: (v: number) => string;
+  /** The values are counts, so the axis steps in whole numbers. */
+  whole?: boolean;
 }
 
 /** Round the top of the axis up to a clean number with four or five steps. */
-function axis(max: number): { top: number; ticks: number[] } {
+function axis(max: number, whole = false): { top: number; ticks: number[] } {
   if (max <= 0) return { top: 1, ticks: [0, 1] };
   const rough = max / 4;
   const pow = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= rough)!;
+  const step = Math.max(whole ? 1 : 0, [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= rough)!);
   const top = Math.ceil(max / step) * step;
   return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 }
@@ -35,17 +37,18 @@ const H = 310;
 const M = { left: 48, right: 16, top: 40, bottom: 44 };
 
 /** Weekly columns: baseline weeks in grey, tracked weeks in blue, baseline average as a dashed line. */
-export function BarChart({ title, unit, bars, reference, format }: BarProps) {
+export function BarChart({ title, unit, bars, reference, format, whole }: BarProps) {
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const plotW = W - M.left - M.right;
   const plotH = H - M.top - M.bottom;
-  const { top, ticks } = axis(Math.max(reference?.value ?? 0, ...bars.map((b) => b.value ?? 0)));
+  const { top, ticks } = axis(Math.max(reference?.value ?? 0, ...bars.map((b) => b.value ?? 0)), whole);
   const band = plotW / bars.length;
   const barW = Math.min(24, band - 6);
   const x = (i: number) => M.left + i * band + (band - barW) / 2;
   const y = (v: number) => M.top + plotH - (v / top) * plotH;
-  const split = bars.findIndex((b) => b.group === 'tracked');
+  // Where the tracked weeks begin. Zero when there are no baseline bars to set them against.
+  const split = Math.max(0, bars.findIndex((b) => b.group === 'tracked'));
   const splitX = M.left + split * band;
   const last = bars.length - 1;
   const hovered = hover !== null ? bars[hover]! : null;
@@ -57,8 +60,9 @@ export function BarChart({ title, unit, bars, reference, format }: BarProps) {
           <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-labelledby={`${id}-t ${id}-d`}>
             <title id={`${id}-t`}>{title}</title>
             <desc id={`${id}-d`}>
-              Bar graph, one bar per week. {split} baseline weeks, then {bars.length - split} tracked weeks.
-              {reference ? ` Baseline average ${reference.text}.` : ''} Latest week {bars[last]!.text}. The table below the graph lists every value.
+              Bar graph, one bar per week. {split > 0 ? `${split} baseline weeks, then ` : ''}
+              {bars.length - split} tracked weeks.
+              {reference ? ` Baseline average ${reference.text}.` : ''} Latest week {bars[last]?.text}. The table below the graph lists every value.
             </desc>
 
             {ticks.map((t) => (
@@ -74,13 +78,17 @@ export function BarChart({ title, unit, bars, reference, format }: BarProps) {
             </text>
 
             {/* Period labels and the line where tracking began. */}
-            <line x1={splitX} x2={splitX} y1={M.top - 14} y2={M.top + plotH} stroke={CHART.inkSoft} strokeWidth="1" />
-            <text x={splitX - 8} y={M.top - 6} textAnchor="end" fontSize="12" fontWeight="600" fill={CHART.inkSoft}>
-              Baseline
-            </text>
-            <text x={splitX + 8} y={M.top - 6} fontSize="12" fontWeight="600" fill={CHART.ink}>
-              Tracking began
-            </text>
+            {split > 0 && (
+              <>
+                <line x1={splitX} x2={splitX} y1={M.top - 14} y2={M.top + plotH} stroke={CHART.inkSoft} strokeWidth="1" />
+                <text x={splitX - 8} y={M.top - 6} textAnchor="end" fontSize="12" fontWeight="600" fill={CHART.inkSoft}>
+                  Baseline
+                </text>
+                <text x={splitX + 8} y={M.top - 6} fontSize="12" fontWeight="600" fill={CHART.ink}>
+                  Tracking began
+                </text>
+              </>
+            )}
 
             {bars.map((b, i) => {
               if (b.value === null) return null;
@@ -106,7 +114,7 @@ export function BarChart({ title, unit, bars, reference, format }: BarProps) {
 
             <line x1={M.left} x2={W - M.right} y1={M.top + plotH} y2={M.top + plotH} stroke={CHART.inkSoft} strokeWidth="1" />
             {bars.map((b, i) =>
-              i % 4 === 0 || i === last ? (
+              (i % 4 === 0 && last - i > 1) || i === last ? (
                 <text key={i} x={x(i) + barW / 2} y={H - 24} textAnchor={i === last ? 'end' : 'middle'} fontSize="12" fill={CHART.inkSoft}>
                   {b.label}
                 </text>
@@ -137,20 +145,24 @@ export function BarChart({ title, unit, bars, reference, format }: BarProps) {
         </div>
       </div>
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-soft">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: CHART.baseline }} aria-hidden="true" />
-          Baseline weeks (before)
-        </span>
+        {split > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-sm" style={{ background: CHART.baseline }} aria-hidden="true" />
+            Baseline weeks (before)
+          </span>
+        )}
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm" style={{ background: CHART.tracked }} aria-hidden="true" />
           Tracked weeks (since)
         </span>
+        {reference && (
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden="true">
             <line x1="0" x2="22" y1="3" y2="3" stroke={CHART.inkSoft} strokeWidth="1.5" strokeDasharray="6 4" />
           </svg>
-          Baseline average{reference ? `: ${reference.text}` : ''}
+          Baseline: {reference.text}
         </span>
+        )}
       </figcaption>
     </figure>
   );
@@ -222,7 +234,7 @@ export function PieChart({ title, slices }: { title: string; slices: Slice[] }) 
             </span>
           </li>
         ))}
-        <li className="pl-5 text-ink-soft">Total: {total} deployments</li>
+        <li className="pl-5 text-ink-soft">Total: {total} deployment{total === 1 ? '' : 's'}</li>
       </ul>
     </figure>
   );

@@ -41,13 +41,14 @@ export class LocalDataSource implements DataSource {
 }
 
 /**
- * Bring stored data up to the current schema. Version 1 had no milestones: a user's own
- * schedule gains an empty list; stored demo data is dropped so the current demo is generated.
+ * Bring stored data up to the current schema. Every version so far only added things, so a
+ * user's own schedule gains the new parts, empty. Stored demo data from an older version is
+ * dropped so the current demo is generated.
  */
 export function migrate(parsed: { version?: number; dataset?: unknown; isDemo?: boolean; savedAt?: string } | null): StoredState | null {
   if (!parsed || !parsed.dataset || typeof parsed.dataset !== 'object') return null;
   if (parsed.version === SCHEMA_VERSION) return parsed as StoredState;
-  if (parsed.version === 1) {
+  if (parsed.version === 1 || parsed.version === 2) {
     if (parsed.isDemo) return null;
     return {
       version: SCHEMA_VERSION,
