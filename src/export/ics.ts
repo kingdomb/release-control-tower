@@ -1,4 +1,4 @@
-import type { Dataset, Release, Window } from '../domain/types';
+import type { Dataset, Milestone, Release, Window } from '../domain/types';
 import { CHANGE_CLASS, WINDOW_LABEL } from '../views/model';
 
 /**
@@ -94,12 +94,29 @@ function windowEvent(w: Window, stamp: string): string[] {
   ];
 }
 
+/** A milestone is a moment, not a span: DTSTART only, shown by clients as a zero-length event. */
+function milestoneEvent(m: Milestone, stamp: string): string[] {
+  return [
+    'BEGIN:VEVENT',
+    `UID:${m.id}@release-control-tower`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${utcStamp(Date.parse(m.dueAt))}`,
+    `SUMMARY:${escapeText(`Milestone due: ${m.name}`)}`,
+    'CATEGORIES:Milestone',
+    'TRANSP:TRANSPARENT',
+    'END:VEVENT',
+  ];
+}
+
 export function buildIcs(ds: Dataset, opts: IcsOptions): string {
   const stamp = utcStamp((opts.now ?? new Date()).getTime());
   const team = opts.teamId ? ds.teams.find((t) => t.id === opts.teamId) : null;
   const productIds = new Set(ds.products.filter((p) => !opts.teamId || p.teamId === opts.teamId).map((p) => p.id));
   const releases = ds.releases.filter((r) => productIds.has(r.productId));
   const windows = ds.windows.filter((w) => !opts.teamId || !w.scope.teamIds?.length || w.scope.teamIds.includes(opts.teamId));
+  // For one team: only the milestones that team delivers a release for.
+  const deliversFor = new Set(releases.map((r) => r.milestoneId));
+  const milestones = ds.milestones.filter((m) => !Number.isNaN(Date.parse(m.dueAt)) && (!opts.teamId || deliversFor.has(m.id)));
   const name = opts.calendarName ?? (team ? `Releases: ${team.name}` : 'Releases: all teams');
 
   const lines = [
@@ -111,6 +128,7 @@ export function buildIcs(ds: Dataset, opts: IcsOptions): string {
     `X-WR-CALNAME:${escapeText(name)}`,
     ...releases.flatMap((r) => releaseEvent(ds, r, stamp)),
     ...windows.flatMap((w) => windowEvent(w, stamp)),
+    ...milestones.flatMap((m) => milestoneEvent(m, stamp)),
     'END:VCALENDAR',
   ];
   return lines.map(foldLine).join('\r\n') + '\r\n';

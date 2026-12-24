@@ -1,5 +1,5 @@
-import { DAY, iso, parseDateOnly, zonedToUtc } from '../../domain/time';
-import type { ChangeClass, ConfigItem, Dataset, Environment, EnvironmentKind, Release, ReleaseStatus } from '../../domain/types';
+import { dateToUtc, DAY, iso, parseDateOnly, zonedToUtc } from '../../domain/time';
+import { emptyDataset, type ChangeClass, type ConfigItem, type Dataset, type Environment, type EnvironmentKind, type Release, type ReleaseStatus } from '../../domain/types';
 import type { FieldKey, Mapping } from './fields';
 
 export interface RowError {
@@ -86,7 +86,7 @@ export function importRows(
 ): ImportResult {
   const start: Dataset =
     opts.mode === 'replace'
-      ? { teams: [], products: [], environments: [], releases: [], dependencies: [], configItems: [], windows: [], bookings: [], changeRequests: [] }
+      ? emptyDataset()
       : structuredClone(base);
   const ds = start;
   const errors: RowError[] = [];
@@ -111,6 +111,9 @@ export function importRows(
     release: Release;
     dependsOn: string[];
     cis: string[];
+    milestoneName: string;
+    /** Due instant given on this row, if any. */
+    milestoneDue: number | null;
     teamName: string;
     productName: string;
     envKind: EnvironmentKind;
@@ -175,6 +178,17 @@ export function importRows(
     const status = (statusRaw || 'planned') as ReleaseStatus;
     if (!STATUSES.includes(status)) problems.push(`status "${get(row, 'status')}" is not one of ${STATUSES.join(', ')}`);
 
+    const milestoneName = get(row, 'milestone');
+    const dueRaw = get(row, 'milestoneDue');
+    let milestoneDue: number | null = null;
+    if (dueRaw && !milestoneName) problems.push('milestone due is set but milestone is empty');
+    else if (dueRaw) {
+      const due = parseWhen(dueRaw, opts.timeZone);
+      if (due.kind === 'invalid') problems.push(`milestone due "${dueRaw}" is not a date (use 2026-03-10T14:00Z, 2026-03-10 09:00, or 2026-03-10)`);
+      // A plain date means "by the end of that day".
+      else milestoneDue = due.kind === 'date' ? dateToUtc(nextDate(due.date), opts.timeZone) : due.ms;
+    }
+
     const ownId = get(row, 'id');
     if (ownId && seenIds.has(ownId)) problems.push(`ID "${ownId}" appears on more than one row`);
 
@@ -199,6 +213,8 @@ export function importRows(
       },
       dependsOn: split(get(row, 'dependsOn')),
       cis: split(get(row, 'configItems')),
+      milestoneName,
+      milestoneDue,
       teamName: team,
       productName: product,
       envKind: envKind!,
@@ -217,8 +233,21 @@ export function importRows(
   const titleIndex = new Map<string, string[]>();
   for (const r of ds.releases) titleIndex.set(r.title.toLowerCase(), [...(titleIndex.get(r.title.toLowerCase()) ?? []), r.id]);
   const fileIds = new Set(pending.map((p) => p.release.id).filter(Boolean));
+  // A new milestone needs a due date on at least one of its rows.
+  const dueByName = new Map<string, number>();
+  for (const p of pending) {
+    const key = p.milestoneName.toLowerCase();
+    if (p.milestoneName && p.milestoneDue !== null && !dueByName.has(key)) dueByName.set(key, p.milestoneDue);
+  }
   const accepted: Pending[] = [];
   for (const p of pending) {
+    if (p.milestoneName && !byName(ds.milestones, p.milestoneName) && !dueByName.has(p.milestoneName.toLowerCase())) {
+      errors.push({
+        line: p.line,
+        message: `Row ${p.line}: milestone "${p.milestoneName}" is new and has no due date; fill "milestone due" on at least one of its rows.`,
+      });
+      continue;
+    }
     const unresolved = p.dependsOn.filter(
       (ref) => !fileIds.has(ref) && !releaseIds.has(ref) && !pending.some((q) => q.release.title.toLowerCase() === ref.toLowerCase()) && !titleIndex.has(ref.toLowerCase()),
     );
@@ -234,6 +263,7 @@ export function importRows(
   const productIds = new Set(ds.products.map((x) => x.id));
   const envIds = new Set(ds.environments.map((x) => x.id));
   const ciIds = new Set(ds.configItems.map((x) => x.id));
+  const milestoneIds = new Set(ds.milestones.map((x) => x.id));
 
   for (const p of accepted) {
     let team = byName(ds.teams, p.teamName);
@@ -260,11 +290,27 @@ export function importRows(
       return ci.id;
     });
 
+    let milestoneId: string | undefined;
+    if (p.milestoneName) {
+      const due = dueByName.get(p.milestoneName.toLowerCase());
+      let milestone = byName(ds.milestones, p.milestoneName);
+      if (!milestone) {
+        milestone = { id: uniqueId(`ms-${slug(p.milestoneName)}`, milestoneIds), name: p.milestoneName, dueAt: iso(due!) };
+        ds.milestones.push(milestone);
+      } else if (due !== undefined) {
+        milestone.dueAt = iso(due);
+      }
+      milestoneId = milestone.id;
+    }
+
     const existing = p.release.id && opts.mode === 'add' ? ds.releases.findIndex((r) => r.id === p.release.id) : -1;
+    // An update from a file with no milestone column leaves the release's milestone as it was.
+    if (!mapping.milestone && existing >= 0) milestoneId = ds.releases[existing]!.milestoneId;
     const id = existing >= 0 ? p.release.id : p.release.id && !releaseIds.has(p.release.id) ? p.release.id : uniqueId(`imp-${slug(p.release.title)}`, releaseIds);
     releaseIds.add(id);
-    const release: Release = { ...p.release, id, productId: product.id, environmentId: env.id, configItemIds: cis.length ? cis : undefined };
+    const release: Release = { ...p.release, id, productId: product.id, environmentId: env.id, configItemIds: cis.length ? cis : undefined, milestoneId };
     if (!release.allDay) delete release.allDay;
+    if (!release.milestoneId) delete release.milestoneId;
     if (!release.configItemIds) delete release.configItemIds;
     if (existing >= 0) ds.releases[existing] = release;
     else ds.releases.push(release);

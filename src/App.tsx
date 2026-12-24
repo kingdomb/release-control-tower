@@ -3,19 +3,22 @@ import { CabAgendaView } from './components/CabAgendaView';
 import { ConflictPanel } from './components/ConflictPanel';
 import { DemoBanner } from './components/DemoBanner';
 import { ExportDialog } from './components/ExportDialog';
+import { GuideView } from './components/GuideView';
 import { Header, type HeaderAction } from './components/Header';
 import { ImportDialog } from './components/ImportDialog';
+import { MilestonesDialog } from './components/MilestonesDialog';
 import { ReleaseDrawer } from './components/ReleaseDrawer';
-import { ScopeControls, ViewSwitcher, type ViewMode } from './components/Toolbar';
+import { MilestonePathControl, ScopeControls, ViewSwitcher, type ViewMode } from './components/Toolbar';
 import { useOverlay } from './components/useOverlay';
 import { WhatIfBar } from './components/WhatIfBar';
 import { DAY, startOfLocalDay, toInterval } from './domain/time';
 import type { Conflict, Dataset, Id, Suggestion } from './domain/types';
+import { milestonePlans } from './engine/milestones';
 import { useStore } from './state/useStore';
 import { CalendarView, type MoveRequest } from './views/CalendarView';
 import { environmentLanes, teamLanes } from './views/lanes';
-import { conflictsByRelease, integrated, visibleConflicts, visibleReleases, visibleWindows, type Scope } from './views/model';
-import { Swimlane } from './views/Swimlane';
+import { chainMarks, conflictsByRelease, integrated, MILESTONE_STATUS, visibleConflicts, visibleReleases, visibleWindows, type Scope } from './views/model';
+import { Swimlane, type Flag } from './views/Swimlane';
 
 const EMPTY: Conflict[] = [];
 
@@ -40,6 +43,16 @@ export default function App() {
   const byRelease = useMemo(() => conflictsByRelease(conflicts), [conflicts]);
   const conflictsFor = useCallback((id: Id) => byRelease.get(id) ?? EMPTY, [byRelease]);
 
+  // Milestones: a flag on every view, and the path of the one being shown.
+  const [pathId, setPathId] = useState<Id | null>(null);
+  const plans = useMemo(() => milestonePlans(ds, { timeZone: tz }), [ds, tz]);
+  const flags = useMemo<Flag[]>(
+    () => plans.filter((p) => !Number.isNaN(p.dueAt)).map((p) => ({ id: p.milestone.id, name: p.milestone.name, dueAt: p.dueAt, status: MILESTONE_STATUS[p.status].label })),
+    [plans],
+  );
+  const pathPlan = plans.find((p) => p.milestone.id === pathId);
+  const marks = useMemo(() => chainMarks(pathPlan), [pathPlan]);
+
   const changeScope = (s: Scope) => {
     if (s.teamId) setLastTeamId(s.teamId);
     setScope(s);
@@ -60,8 +73,9 @@ export default function App() {
   );
 
   const [openId, setOpenId] = useState<Id | null>(null);
-  const [dialog, setDialog] = useState<'import' | 'export' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'export' | 'milestones' | null>(null);
   const [cabOpen, setCabOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlay(panelOpen, () => setPanelOpen(false), panelRef);
@@ -88,6 +102,22 @@ export default function App() {
     viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
 
+  /** Show (or with null, stop showing) a milestone's path, and bring its first release into view. */
+  const showPath = (id: Id | null) => {
+    setPathId(id);
+    const plan = plans.find((p) => p.milestone.id === id);
+    if (!plan) return;
+    const first = plan.steps[0]?.iv.start ?? plan.dueAt;
+    setFocusDate(first);
+    // The timeline shows 14 days. Show the whole path when it fits; otherwise show its end,
+    // where the due date and the critical path usually are.
+    const fits = plan.dueAt - startOfLocalDay(first, tz) < 13 * DAY;
+    setTimelineStart(fits ? startOfLocalDay(first, tz) : startOfLocalDay(plan.dueAt, tz) - 11 * DAY);
+    // The path usually crosses teams, so leave a single-team filter that would hide part of it.
+    if (plan.steps.some((s) => !releases.some((r) => r.id === s.releaseId))) setScope(integrated);
+  };
+  const toggleFlag = (id: Id) => showPath(pathId === id ? null : id);
+
   const applySuggestion = (sug: Extract<Suggestion, { kind: 'reschedule' }>) => {
     setPanelOpen(false);
     onMove({ releaseId: sug.releaseId, startAt: sug.startAt, endAt: sug.endAt });
@@ -111,12 +141,18 @@ export default function App() {
     { id: 'import', label: 'Import', onClick: () => setDialog('import') },
     { id: 'export', label: 'Export .ics', onClick: () => setDialog('export'), disabled: !committed.releases.length },
     { id: 'cab', label: 'CAB agenda', onClick: () => setCabOpen(true), disabled: !committed.releases.length },
+    { id: 'milestones', label: 'Milestones', onClick: () => setDialog('milestones') },
+    { id: 'guide', label: 'User guide', onClick: () => setGuideOpen(true) },
     { id: 'demo', label: 'Load demo data', onClick: store.loadDemo },
     { id: 'clear', label: 'Clear all data', onClick: store.clearAll, tone: 'danger', disabled: !committed.releases.length },
   ];
 
   if (!store.loaded) {
     return <p className="p-6 text-sm text-ink-soft">Loading schedule…</p>;
+  }
+
+  if (guideOpen) {
+    return <GuideView onClose={() => setGuideOpen(false)} />;
   }
 
   if (cabOpen) {
@@ -147,6 +183,7 @@ export default function App() {
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-end gap-3 px-4 py-3">
           <ViewSwitcher value={view} onChange={setView} />
           <ScopeControls ds={committed} scope={scope} onChange={changeScope} lastTeamId={lastTeamId} />
+          <MilestonePathControl ds={ds} value={pathPlan ? pathId : null} onChange={showPath} />
           <div className="ml-auto">
             <button
               type="button"
@@ -167,6 +204,20 @@ export default function App() {
       <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 scroll-mt-4" ref={viewRef}>
           <WhatIfBar store={store} onOpenRelease={onSelect} />
+          {pathPlan && (
+            <div role="status" className="no-print mb-3 flex flex-wrap items-center gap-2 rounded border border-ink bg-white px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <span aria-hidden="true">◆</span> Showing the path to <strong>{pathPlan.milestone.name}</strong>: {pathPlan.steps.length} release
+                {pathPlan.steps.length === 1 ? '' : 's'} with a heavy border. Numbered ones are the critical path, in order.
+              </span>
+              <button type="button" className="btn" onClick={() => setDialog('milestones')}>
+                Details
+              </button>
+              <button type="button" className="btn" onClick={() => showPath(null)}>
+                Stop showing
+              </button>
+            </div>
+          )}
           {committed.releases.length === 0 && !draft ? (
             <EmptyState onLoadDemo={store.loadDemo} onImport={() => setDialog('import')} />
           ) : lanes ? (
@@ -179,6 +230,10 @@ export default function App() {
               conflictsFor={conflictsFor}
               focusIds={focusIds}
               draftIds={draftIds}
+              flags={flags}
+              activeFlagId={pathPlan ? pathId : null}
+              marks={marks}
+              onFlag={toggleFlag}
               onRangeChange={(t) => setTimelineStart(startOfLocalDay(t, tz))}
               onSelect={onSelect}
               onMove={onMove}
@@ -191,6 +246,10 @@ export default function App() {
               conflictsFor={conflictsFor}
               focusIds={focusIds}
               draftIds={draftIds}
+              flags={flags}
+              activeFlagId={pathPlan ? pathId : null}
+              marks={marks}
+              onFlag={toggleFlag}
               timeZone={tz}
               focusDate={focusDate}
               onSelect={onSelect}
@@ -233,7 +292,36 @@ export default function App() {
       )}
       {dialog === 'export' && <ExportDialog ds={committed} initialTeamId={scope.teamId} onClose={() => setDialog(null)} />}
 
-      {openId && <ReleaseDrawer key={openId} store={store} releaseId={openId} onClose={() => setOpenId(null)} />}
+      {dialog === 'milestones' && (
+        <MilestonesDialog
+          ds={committed}
+          timeZone={tz}
+          activeId={pathPlan ? pathId : null}
+          onCommit={store.commit}
+          onShow={(id) => {
+            setDialog(null);
+            showPath(id);
+          }}
+          onOpenRelease={(id) => {
+            setDialog(null);
+            onSelect(id);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {openId && (
+        <ReleaseDrawer
+          key={openId}
+          store={store}
+          releaseId={openId}
+          onClose={() => setOpenId(null)}
+          onShowMilestone={(id) => {
+            setOpenId(null);
+            showPath(id);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -279,6 +367,18 @@ function Legend() {
           <span className="strip-bar" />
         </span>
         Has a conflict
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="milestone-chip h-4 px-1 text-[0.6rem]" aria-hidden="true">
+          ◆
+        </span>
+        Milestone due
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="chain-badge" data-critical aria-hidden="true">
+          1
+        </span>
+        Critical path step
       </li>
       <li className="flex items-center gap-2">
         <span className="band-blackout h-4 w-8 rounded-sm border border-rule" />

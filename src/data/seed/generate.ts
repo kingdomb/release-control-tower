@@ -2,9 +2,11 @@
  * Deterministic synthetic data for a fictional online retailer.
  * Nothing here refers to a real employer, client, or person.
  *
- * Layout: 15 teams, 22 products, 3 environments, 60 releases over 8 weeks starting on
- * `anchor` (a Monday, 00:00 UTC). Eight conflicts are planted on purpose (PLANTED below);
- * every other release is placed with the rule engine so it cannot create a conflict.
+ * Layout: 15 teams, 22 products, 3 environments, 80 releases over 8 weeks starting on
+ * `anchor` (a Monday, 00:00 UTC). Eight conflicts are planted on purpose (PLANTED below).
+ * Three milestones (MILESTONES below) each show a different state: tight, on track with spare
+ * time that a freeze eats into, and late. Every other release is placed with the rule engine
+ * so it cannot create a conflict.
  * All seed times are UTC instants, so the result does not depend on the viewer's time zone.
  */
 import { DAY, HOUR, iso } from '../../domain/time';
@@ -16,6 +18,7 @@ import type {
   Dependency,
   Environment,
   EnvironmentBooking,
+  Milestone,
   Product,
   Release,
   RuleId,
@@ -268,6 +271,88 @@ function plantedReleases(c: Ctx): { releases: Release[]; dependencies: Dependenc
   return { releases, dependencies: [{ releaseId: 'rel-p7-partner-dev', dependsOnReleaseId: 'rel-p7-identity-stg' }] };
 }
 
+export interface SeedMilestone {
+  id: string;
+  name: string;
+  /** What the demo shows with it. */
+  shows: string;
+}
+
+/** The three milestones in the seed, each in a different state. */
+export const MILESTONES: SeedMilestone[] = [
+  {
+    id: 'ms-checkout-relaunch',
+    name: 'Checkout relaunch go-live',
+    shows: 'Tight: three production releases run back to back in one Saturday maintenance window with two hours to spare.',
+  },
+  {
+    id: 'ms-mobile-launch',
+    name: 'Mobile app marketing launch',
+    shows: 'On track with days of spare time, but the mobile freeze makes more than half of it unusable.',
+  },
+  {
+    id: 'ms-partner-sso',
+    name: 'Partner single sign-on launch',
+    shows: 'Late: its production release is booked for the day after the due date.',
+  },
+];
+
+/**
+ * Releases and dependencies behind the milestones. They are scheduled by hand, clear of every
+ * window, booking and planted release, so they add no conflicts.
+ */
+function milestoneReleases(c: Ctx): { releases: Release[]; dependencies: Dependency[]; milestones: Milestone[] } {
+  const [checkout, mobile, partner] = MILESTONES.map((m) => m.id) as [string, string, string];
+  const releases: Release[] = [
+    // Checkout relaunch: staging in week 1, then three Normal production changes back to back
+    // in the week-2 Saturday maintenance window (14:00-22:00), finishing two hours before it closes.
+    release(c, 'rel-m1-payments-stg', 'payments-api', 'env-staging', 'standard', at(c, 1, 0, 13), 2, '4.1'),
+    release(c, 'rel-m1-checkout-stg', 'checkout-web', 'env-staging', 'standard', at(c, 1, 0, 15), 2, '5.3'),
+    release(c, 'rel-m1-cart-stg', 'cart-service', 'env-staging', 'standard', at(c, 1, 2, 13), 2, '2.0'),
+    release(c, 'rel-m1-payments-prod', 'payments-api', 'env-prod', 'normal', at(c, 2, 5, 14), 2, '4.1'),
+    { ...release(c, 'rel-m1-checkout-prod', 'checkout-web', 'env-prod', 'normal', at(c, 2, 5, 16), 2, '5.3'), milestoneId: checkout },
+    { ...release(c, 'rel-m1-cart-prod', 'cart-service', 'env-prod', 'normal', at(c, 2, 5, 18), 2, '2.0'), milestoneId: checkout },
+    // Mobile launch: both apps reach production in week 2. The launch date falls inside the
+    // week-3 mobile freeze, so most of the spare time before it cannot actually be used.
+    release(c, 'rel-m2-identity-stg', 'identity-service', 'env-staging', 'standard', at(c, 2, 3, 11), 2, '6.0'),
+    release(c, 'rel-m2-ios-stg', 'ios-app', 'env-staging', 'standard', at(c, 2, 3, 13), 2, '7.3'),
+    { ...release(c, 'rel-m2-ios-prod', 'ios-app', 'env-prod', 'standard', at(c, 2, 3, 15), 2, '7.3'), milestoneId: mobile },
+    release(c, 'rel-m2-android-stg', 'android-app', 'env-staging', 'standard', at(c, 2, 4, 13), 2, '7.3'),
+    { ...release(c, 'rel-m2-android-prod', 'android-app', 'env-prod', 'standard', at(c, 2, 4, 15), 2, '7.3'), milestoneId: mobile },
+    // Partner single sign-on: due Wednesday 17:00, but production is booked for Thursday.
+    // It follows the planted Partner Gateway upgrade (conflict 7), leaving room for that to be fixed.
+    { ...release(c, 'rel-m3-partner-prod', 'partner-gateway', 'env-prod', 'standard', at(c, 6, 3, 13), 2, 'OAuth upgrade'), milestoneId: partner },
+    // One all-day release, on a Sunday so it clears every other release in any time zone.
+    {
+      ...release(c, 'rel-allday-observability', 'observability', 'env-dev', 'standard', at(c, 3, 6, 0), 24, 'storage migration'),
+      allDay: true,
+      startAt: iso(at(c, 3, 6, 0)).slice(0, 10),
+      endAt: iso(at(c, 4, 0, 0)).slice(0, 10),
+    },
+  ];
+  const waits = (releaseId: string, ...on: string[]): Dependency[] => on.map((dependsOnReleaseId) => ({ releaseId, dependsOnReleaseId }));
+  return {
+    releases,
+    dependencies: [
+      ...waits('rel-m1-checkout-stg', 'rel-m1-payments-stg'),
+      ...waits('rel-m1-cart-stg', 'rel-m1-checkout-stg'),
+      ...waits('rel-m1-payments-prod', 'rel-m1-payments-stg'),
+      ...waits('rel-m1-checkout-prod', 'rel-m1-checkout-stg', 'rel-m1-payments-prod'),
+      ...waits('rel-m1-cart-prod', 'rel-m1-cart-stg', 'rel-m1-checkout-prod'),
+      ...waits('rel-m2-ios-stg', 'rel-m2-identity-stg'),
+      ...waits('rel-m2-android-stg', 'rel-m2-identity-stg'),
+      ...waits('rel-m2-ios-prod', 'rel-m2-ios-stg'),
+      ...waits('rel-m2-android-prod', 'rel-m2-android-stg'),
+      ...waits('rel-m3-partner-prod', 'rel-p7-partner-dev'),
+    ],
+    milestones: [
+      { id: checkout, name: MILESTONES[0]!.name, dueAt: iso(at(c, 2, 5, 22)) },
+      { id: mobile, name: MILESTONES[1]!.name, dueAt: iso(at(c, 3, 2, 18)) },
+      { id: partner, name: MILESTONES[2]!.name, dueAt: iso(at(c, 6, 2, 17)) },
+    ],
+  };
+}
+
 /** Products in each organic dependency chain, upstream first; each depends on the previous. */
 const CHAINS: string[][] = [
   ['identity-service', 'customer-portal', 'ios-app'],
@@ -282,6 +367,8 @@ interface Spec {
   changeClass: ChangeClass;
   hours: number;
   dependsOn?: string;
+  /** Chain members still to be placed after this one; each needs a later slot. */
+  remaining?: number;
 }
 
 function organicSpecs(c: Ctx, count: number): Spec[] {
@@ -296,7 +383,7 @@ function organicSpecs(c: Ctx, count: number): Spec[] {
   // Chains run upstream to downstream on Staging, one environment so the order is visible.
   for (const chain of CHAINS) {
     chain.forEach((productId, i) => {
-      specs.push({ productId, environmentId: 'env-staging', changeClass: pickClass('env-staging'), hours: 2, dependsOn: i ? `chain` : undefined });
+      specs.push({ productId, environmentId: 'env-staging', changeClass: pickClass('env-staging'), hours: 2, dependsOn: i ? `chain` : undefined, remaining: chain.length - 1 - i });
     });
   }
   let i = 0;
@@ -343,9 +430,11 @@ export interface SeedOptions {
 export function generateSeed(opts: SeedOptions = {}): Dataset {
   const anchor = mondayOf(opts.anchor ?? new Date()).getTime();
   const c: Ctx = { anchor, rng: mulberry32(opts.seed ?? SEED) };
-  const total = opts.releaseCount ?? 60;
+  const total = opts.releaseCount ?? 80;
 
   const planted = plantedReleases(c);
+  const programme = milestoneReleases(c);
+  const fixed = [...planted.releases, ...programme.releases];
   const ds: Dataset = {
     teams,
     products,
@@ -353,25 +442,26 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     configItems,
     windows: windowsFor(c),
     bookings: bookingsFor(c),
-    releases: [...planted.releases],
-    dependencies: [...planted.dependencies],
+    releases: [...fixed],
+    dependencies: [...planted.dependencies, ...programme.dependencies],
     changeRequests: [],
+    milestones: programme.milestones,
   };
-  for (const r of planted.releases) {
+  for (const r of fixed) {
     const cr = changeRequestFor(c, r);
     ds.changeRequests.push(r.id === 'rel-p8-data-stg' ? { ...cr, rollbackPlan: '' } : cr);
   }
 
   const versions = new Map<string, number>();
   let previousInChain: Release | undefined;
-  for (const [n, spec] of organicSpecs(c, total - planted.releases.length).entries()) {
+  for (const [n, spec] of organicSpecs(c, total - fixed.length).entries()) {
     const v = (versions.get(spec.productId) ?? 0) + 1;
     versions.set(spec.productId, v);
     const id = `rel-${String(n + 1).padStart(2, '0')}-${spec.productId}`;
     if (spec.dependsOn && previousInChain) {
       ds.dependencies.push({ releaseId: id, dependsOnReleaseId: previousInChain.id });
     }
-    const placed = place(c, ds, id, spec, `${1 + (v % 4)}.${v * 3}`);
+    const placed = place(c, ds, id, spec, `${1 + (v % 4)}.${v * 3}`, spec.dependsOn ? previousInChain : undefined);
     ds.releases.push(placed);
     ds.changeRequests.push(changeRequestFor(c, placed));
     previousInChain = placed;
@@ -379,11 +469,17 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
   return ds;
 }
 
-/** Find a slot for `spec` that creates no conflict, trying PRNG-chosen times. */
-function place(c: Ctx, ds: Dataset, id: string, spec: Spec, version: string): Release {
+/**
+ * Find a slot for `spec` that creates no conflict, trying PRNG-chosen times. A chain member
+ * goes no earlier than the week of the release it waits for (`after`), and early enough to
+ * leave a later week for each member still to come.
+ */
+function place(c: Ctx, ds: Dataset, id: string, spec: Spec, version: string, after?: Release): Release {
   const prodNormal = spec.environmentId === 'env-prod' && spec.changeClass === 'normal';
+  const firstWeek = after ? Math.floor((Date.parse(after.endAt) - c.anchor) / (7 * DAY)) : 0;
+  const lastWeek = 7 - (spec.remaining ?? 0);
   for (let attempt = 0; attempt < 2000; attempt++) {
-    const week = c.rng.int(0, 7);
+    const week = c.rng.int(firstWeek, lastWeek);
     const start = prodNormal
       ? at(c, week, 5, 14 + c.rng.int(0, (8 - spec.hours) * 2) / 2)
       : at(c, week, c.rng.int(0, 4), 13 + c.rng.int(0, (8 - spec.hours) * 2) / 2);

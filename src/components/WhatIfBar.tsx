@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { formatRange, toInterval } from '../domain/time';
 import type { Conflict, Id } from '../domain/types';
+import { milestonePlans, type MilestonePlan } from '../engine/milestones';
 import { rippleEffect } from '../engine/ripple';
 import type { Store } from '../state/useStore';
-import { RULE_LABEL } from '../views/model';
+import { RULE_LABEL, spareText } from '../views/model';
 
 interface Props {
   store: Store;
@@ -18,6 +19,16 @@ export function WhatIfBar({ store, onOpenRelease }: Props) {
     () => (draft ? rippleEffect(draft.dataset, draft.releaseId, { timeZone: tz }) : []),
     [draft, tz],
   );
+
+  // Milestones that need the changed release, before and after the change.
+  const committed = store.dataset;
+  const milestoneImpact = useMemo(() => {
+    if (!draft) return [];
+    const before = new Map(milestonePlans(committed, { timeZone: tz }).map((p) => [p.milestone.id, p]));
+    return milestonePlans(draft.dataset, { timeZone: tz })
+      .map((after) => ({ after, before: before.get(after.milestone.id) }))
+      .filter(({ after, before: b }) => [after, b].some((p) => p?.steps.some((s) => s.releaseId === draft.releaseId) || p?.cycle?.includes(draft.releaseId)));
+  }, [draft, committed, tz]);
 
   if (!draft || !draftDiff) {
     if (!store.canUndo || !store.lastChange) return null;
@@ -91,8 +102,42 @@ export function WhatIfBar({ store, onOpenRelease }: Props) {
           )}
         </div>
       </div>
+      {milestoneImpact.length > 0 && (
+        <div className="mt-3">
+          <h3 className="text-xs font-semibold text-ink-soft">Milestones</h3>
+          <ul className="mt-1 space-y-1">
+            {milestoneImpact.map(({ before: b, after }) => {
+              const was = b ? standing(b) : 'not affected';
+              const now = standing(after);
+              const worse = after.status === 'late' || after.status === 'cycle' || (b?.slackMs != null && after.slackMs != null && after.slackMs < b.slackMs);
+              const better = b?.slackMs != null && after.slackMs != null && after.slackMs > b.slackMs;
+              return (
+                <li key={after.milestone.id} className="text-sm">
+                  <span aria-hidden="true">◆</span> <strong>{after.milestone.name}:</strong>{' '}
+                  {was === now ? (
+                    <span>{now} (no change)</span>
+                  ) : (
+                    <>
+                      {was} <span aria-hidden="true">→</span>
+                      <span className="sr-only">to</span>{' '}
+                      <strong className={worse ? 'text-alert' : better ? 'text-go' : ''}>{now}</strong>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   );
+}
+
+/** Where a milestone stands, in a few words. */
+function standing(p: MilestonePlan): string {
+  if (p.status === 'cycle') return 'cannot be planned (circular dependency)';
+  if (p.slackMs == null) return 'nothing assigned';
+  return spareText(p.slackMs);
 }
 
 function DiffList({ title, items, tone }: { title: string; items: Conflict[]; tone: 'alert' | 'go' }) {

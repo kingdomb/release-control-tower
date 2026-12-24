@@ -11,6 +11,8 @@ export type FieldKey =
   | 'status'
   | 'dependsOn'
   | 'configItems'
+  | 'milestone'
+  | 'milestoneDue'
   | 'description'
   | 'impactRisk'
   | 'implementationPlan'
@@ -81,6 +83,20 @@ export const FIELDS: FieldDef[] = [
     help: 'Systems this release touches, separated by ";" (e.g. "Orders DB; Checkout App").',
     aliases: ['configitems', 'configurationitems', 'cis', 'ci', 'assets', 'components'],
   },
+  {
+    key: 'milestone',
+    label: 'Milestone',
+    required: false,
+    help: 'Name of the dated goal this release must be finished for, e.g. "Refunds go-live". New names are created.',
+    aliases: ['milestone', 'milestonename', 'golive', 'deliverablefor'],
+  },
+  {
+    key: 'milestoneDue',
+    label: 'Milestone due',
+    required: false,
+    help: 'When the milestone is due. Needed once per new milestone. A plain date means the end of that day.',
+    aliases: ['milestonedue', 'milestonedate', 'duedate', 'due', 'deadline'],
+  },
   { key: 'description', label: 'Description', required: false, help: 'RFC: what changes and why.', aliases: ['description', 'details'] },
   { key: 'impactRisk', label: 'Impact and risk', required: false, help: 'RFC: who is affected, what could go wrong.', aliases: ['impactrisk', 'impact', 'risk', 'impactandrisk'] },
   {
@@ -115,9 +131,9 @@ export function autoMap(headers: string[]): Mapping {
 export const missingRequired = (m: Mapping) => FIELDS.filter((f) => f.required && !m[f.key]).map((f) => f.label);
 
 const TEMPLATE_ROWS = [
-  ['REL-101', 'Orders API 2.4', 'Order Management', 'Orders API', 'staging', '2026-03-10 09:00', '2026-03-10 11:00', 'false', 'normal', 'approved', '', 'Orders DB', 'Add refund endpoint', 'Low: additive API change', 'Pipeline deploy with canary', 'Redeploy previous tag', 'Contract tests and smoke suite'],
-  ['REL-102', 'Orders API 2.4', 'Order Management', 'Orders API', 'prod', '2026-03-14T14:00:00Z', '2026-03-14T16:00:00Z', 'false', 'normal', 'planned', 'REL-101', 'Orders DB', 'Add refund endpoint', 'Medium: customer-facing', 'Blue/green switch', 'Switch back to blue', 'Synthetic refund check'],
-  ['REL-103', 'Storefront theme refresh', 'Web', 'Storefront', 'prod', '2026-03-16', '2026-03-16', 'true', 'standard', 'planned', '', '', 'Pre-approved CSS update', 'Low', 'CDN publish', 'Republish previous bundle', 'Visual regression run'],
+  ['REL-101', 'Orders API 2.4', 'Order Management', 'Orders API', 'staging', '2026-03-10 09:00', '2026-03-10 11:00', 'false', 'normal', 'approved', '', 'Orders DB', '', '', 'Add refund endpoint', 'Low: additive API change', 'Pipeline deploy with canary', 'Redeploy previous tag', 'Contract tests and smoke suite'],
+  ['REL-102', 'Orders API 2.4', 'Order Management', 'Orders API', 'prod', '2026-03-14T14:00:00Z', '2026-03-14T16:00:00Z', 'false', 'normal', 'planned', 'REL-101', 'Orders DB', 'Refunds go-live', '2026-03-14T18:00:00Z', 'Add refund endpoint', 'Medium: customer-facing', 'Blue/green switch', 'Switch back to blue', 'Synthetic refund check'],
+  ['REL-103', 'Storefront theme refresh', 'Web', 'Storefront', 'prod', '2026-03-16', '2026-03-16', 'true', 'standard', 'planned', '', '', '', '', 'Pre-approved CSS update', 'Low', 'CDN publish', 'Republish previous bundle', 'Visual regression run'],
 ];
 
 const TEMPLATE_HEADERS = [
@@ -133,6 +149,8 @@ const TEMPLATE_HEADERS = [
   'status',
   'depends_on',
   'config_items',
+  'milestone',
+  'milestone_due',
   'description',
   'impact_risk',
   'implementation_plan',

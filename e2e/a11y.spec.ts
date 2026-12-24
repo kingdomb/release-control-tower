@@ -52,6 +52,26 @@ test.describe('axe accessibility (WCAG 2.2 AA rules)', () => {
     await check(page, 'cab');
   });
 
+  test('milestones: dialog, path on the timeline and month, release details, user guide', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page);
+    const opener = page.getByRole('button', { name: 'Milestones', exact: true });
+    await opener.click();
+    await check(page, 'milestones');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await page.getByLabel('Show path to milestone').selectOption({ label: 'Checkout relaunch go-live' });
+    await check(page, 'path-month');
+    await page.getByRole('button', { name: 'Timeline by team' }).click();
+    await check(page, 'path-timeline');
+    await page.getByRole('button', { name: /^Cart Service 2\.0 → Production,/ }).click();
+    await check(page, 'drawer-milestone');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'User guide' }).click();
+    await check(page, 'guide');
+  });
+
   test('phone: agenda list, menu, conflict sheet', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);

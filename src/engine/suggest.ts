@@ -20,7 +20,7 @@ const addDays = (date: string, n: number) => {
 };
 
 /** Copy of `release` shifted by `deltaSteps` steps (minutes for timed, days for all-day). */
-function shifted(r: Release, delta: number): Release {
+export function shifted(r: Release, delta: number): Release {
   if (r.allDay) return { ...r, startAt: addDays(r.startAt, delta), endAt: addDays(r.endAt, delta) };
   return { ...r, startAt: iso(Date.parse(r.startAt) + delta * MINUTE), endAt: iso(Date.parse(r.endAt) + delta * MINUTE) };
 }
@@ -63,6 +63,9 @@ export function suggestionsFor(ds: Dataset, c: RawConflict, opts: EvalOptions): 
     const releaseId = c.releaseIds[0]!;
     const cr = ds.changeRequests.find((x) => x.releaseId === releaseId);
     return missingPlans(cr).map((m) => ({ kind: 'action', releaseId, label: `Add a ${m} in the release drawer` }));
+  }
+  if (c.rule === 'dependency-order' && !c.moveReleaseId) {
+    return [{ kind: 'action', releaseId: c.releaseIds[0]!, label: 'Open one of these releases and remove a "Waits for" link' }];
   }
   if (!c.moveReleaseId) {
     return [{ kind: 'action', releaseId: '', label: 'Move one of the bookings; no release is involved' }];

@@ -37,6 +37,25 @@ await p.getByRole('region', { name: /What-if/ }).waitFor();
 await p.screenshot({ path: `${OUT}/what-if-blackout.png` });
 await p.close();
 
+// Milestones: the path on the timeline, the dialog, and spare time in the release details.
+p = await page(1440);
+await p.getByLabel('Show path to milestone').selectOption({ label: 'Checkout relaunch go-live' });
+await p.getByRole('button', { name: 'Timeline by team' }).click();
+await p.waitForTimeout(300);
+await p.screenshot({ path: `${OUT}/milestone-path.png` });
+await p.getByRole('button', { name: 'Milestones', exact: true }).click();
+await p.getByRole('dialog', { name: 'Milestones' }).waitFor();
+await p.screenshot({ path: `${OUT}/milestones.png` });
+await p.close();
+
+p = await page(1440);
+await p.getByLabel('Show path to milestone').selectOption({ label: 'Mobile app marketing launch' });
+await p.getByRole('button', { name: 'Timeline by team' }).click();
+await p.getByRole('button', { name: /^Android App 7\.3 → Production,/ }).click();
+await p.getByRole('region', { name: 'Milestones and spare time' }).scrollIntoViewIfNeeded();
+await p.screenshot({ path: `${OUT}/spare-time.png` });
+await p.close();
+
 p = await page(1280);
 await p.getByRole('button', { name: 'CAB agenda' }).click();
 await p.getByRole('button', { name: 'Next week' }).click();

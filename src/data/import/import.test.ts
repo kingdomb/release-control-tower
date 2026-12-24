@@ -30,6 +30,9 @@ describe('import: template', () => {
     expect(res.dataset.teams.map((t) => t.name).sort()).toEqual(['Order Management', 'Web']);
     expect(res.dataset.environments.map((e) => e.kind).sort()).toEqual(['prod', 'staging-uat']);
     expect(res.dataset.dependencies).toEqual([{ releaseId: 'REL-102', dependsOnReleaseId: 'REL-101' }]);
+    expect(res.dataset.milestones).toEqual([{ id: 'ms-refunds-go-live', name: 'Refunds go-live', dueAt: '2026-03-14T18:00:00.000Z' }]);
+    expect(res.dataset.releases.find((r) => r.id === 'REL-102')!.milestoneId).toBe('ms-refunds-go-live');
+    expect(res.dataset.releases.find((r) => r.id === 'REL-101')).not.toHaveProperty('milestoneId');
   });
 
   it('interprets local times in the chosen zone, keeps explicit offsets, and makes all-day ends exclusive', () => {
@@ -167,8 +170,8 @@ describe('import: files and JSON', () => {
     if (parsed.kind !== 'dataset') return;
     expect(parsed.dataset.releases).toHaveLength(ds.releases.length);
     expect(parsed.errors).toEqual([
-      'releases[60] ("x1") refers to unknown product "nope".',
-      'releases[61] ("x2") has an invalid or empty time range.',
+      'releases[80] ("x1") refers to unknown product "nope".',
+      'releases[81] ("x2") has an invalid or empty time range.',
     ]);
   });
 
@@ -192,5 +195,50 @@ describe('parseWhen', () => {
     for (const bad of ['10/03/2026', 'tomorrow', '2026-13-01', '2026-03-10 25:00', '2026-03-10T14:00+5']) {
       expect(parseWhen(bad, 'UTC').kind, bad).toBe('invalid');
     }
+  });
+});
+
+describe('import: milestones', () => {
+  const head = 'id,title,team,product,environment,start,end,milestone,milestone_due';
+  const row = (id: string, milestone = '', due = '') => `${id},Thing ${id},Team,Svc,dev,2026-03-10T14:00Z,2026-03-10T15:00Z,${milestone},${due}`;
+
+  it('shares one milestone between rows; a plain due date means the end of that day', () => {
+    const res = runCsv([head, row('A', 'Launch', '2026-03-12'), row('B', 'launch'), row('C')].join('\n'));
+    expect(res.errors).toEqual([]);
+    // End of 12 March in New York (EDT, UTC-4).
+    expect(res.dataset.milestones).toEqual([{ id: 'ms-launch', name: 'Launch', dueAt: '2026-03-13T04:00:00.000Z' }]);
+    expect(res.dataset.releases.map((r) => r.milestoneId)).toEqual(['ms-launch', 'ms-launch', undefined]);
+  });
+
+  it('rejects a row whose new milestone has no due date anywhere, or a due date with no milestone', () => {
+    const res = runCsv([head, row('A', 'Launch'), row('B', '', '2026-03-12'), row('C', 'Other', 'soon')].join('\n'));
+    expect(res.imported).toBe(0);
+    expect(res.errors.map((e) => e.message)).toEqual([
+      'Row 2: milestone "Launch" is new and has no due date; fill "milestone due" on at least one of its rows.',
+      'Row 3: milestone due is set but milestone is empty.',
+      'Row 4: milestone due "soon" is not a date (use 2026-03-10T14:00Z, 2026-03-10 09:00, or 2026-03-10).',
+    ]);
+  });
+
+  it('reuses an existing milestone, and an update without the column keeps the link', () => {
+    const first = runCsv([head, row('A', 'Launch', '2026-03-12T18:00Z')].join('\n')).dataset;
+    const again = runCsv([head, row('B', 'Launch')].join('\n'), { mode: 'add', base: first });
+    expect(again.errors).toEqual([]);
+    expect(again.dataset.milestones).toHaveLength(1);
+    const plain = 'id,title,team,product,environment,start,end\nA,Thing A2,Team,Svc,dev,2026-03-10T14:00Z,2026-03-10T15:00Z';
+    const noColumn = runCsv(plain, { mode: 'add', base: again.dataset });
+    expect(noColumn.dataset.releases.find((r) => r.id === 'A')).toMatchObject({ title: 'Thing A2', milestoneId: 'ms-launch' });
+  });
+
+  it('a dataset file drops invalid milestones and links to unknown ones, with a reason', () => {
+    const ds = runCsv([head, row('A', 'Launch', '2026-03-12T18:00Z')].join('\n')).dataset;
+    ds.releases[0]!.milestoneId = 'nope';
+    ds.milestones.push({ id: 'bad', name: 'Bad', dueAt: 'whenever' });
+    const parsed = parseJson(JSON.stringify(ds));
+    expect(parsed.kind).toBe('dataset');
+    if (parsed.kind !== 'dataset') return;
+    expect(parsed.dataset.milestones.map((m) => m.id)).toEqual(['ms-launch']);
+    expect(parsed.dataset.releases[0]).not.toHaveProperty('milestoneId');
+    expect(parsed.errors).toHaveLength(2);
   });
 });

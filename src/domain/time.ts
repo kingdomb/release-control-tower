@@ -136,3 +136,14 @@ export function formatRange(iv: Interval, timeZone: string): string {
 
 /** Local midnight (in `timeZone`) of the day containing `t`. */
 export const startOfLocalDay = (t: number, timeZone: string) => dateToUtc(dayKey(t, timeZone), timeZone);
+
+/** Length of time in plain words: "2d 7h", "3h 30m", "45m", "0h". Sign is dropped. */
+export function formatDuration(ms: number): string {
+  const total = Math.round(Math.abs(ms) / MINUTE);
+  const d = Math.floor(total / (24 * 60));
+  const h = Math.floor((total % (24 * 60)) / 60);
+  const m = total % 60;
+  if (d) return h ? `${d}d ${h}h` : `${d}d`;
+  if (h) return m ? `${h}h ${m}m` : `${h}h`;
+  return m ? `${m}m` : '0h';
+}
