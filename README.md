@@ -140,7 +140,7 @@ src/
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
   components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide
 e2e/             Playwright: acceptance flows, layout QA at 14 widths, axe checks
-docs/            user guide, folder storage, Phase 2 design, release checklist, rollback runbook, go/no-go
+docs/            user guide, live copy setup (Linux and Windows), folder storage, Phase 2 design, release checklist, rollback runbook, go/no-go
 ```
 
 FullCalendar's resource-timeline is a premium plugin whose free licences are GPL or non-commercial only, so the swimlane timeline is built in-house.
@@ -164,14 +164,14 @@ npm run dev          # http://localhost:5173/release-control-tower/
 
 ## Run a live copy on your own computer
 
-The hosted site and `npm run dev` open on the demo. For real use, build a copy that starts empty and serve it from a fixed local address, so the browser always treats it as the same app:
+The hosted site and `npm run dev` open on the demo. For real use, set up a live copy that opens empty and saves into a folder you choose. It works on Linux, Windows and macOS:
 
-```bash
-VITE_START_EMPTY=1 npx vite build --base=/ --outDir /path/to/live/app --emptyOutDir
-cd /path/to/live/app && python3 -m http.server 4180 --bind 127.0.0.1    # then open http://localhost:4180/
+```
+npm ci
+npm run live:setup
 ```
 
-In the app, choose **Set up → Your data → Keep my data in a folder…** to store the data in a local folder. [Folder storage](docs/FOLDER-STORAGE.md) covers the layout, tamper detection, backups, and locking it down on Linux.
+It asks where the app and your data should go, and whether to keep a private copy of your data on GitHub (sign-in is `gh auth login`; you never paste a token). It writes a `START-HERE.md` for your computer into the live folder. Full steps for both systems: [Running a live copy](docs/LIVE-INSTANCE.md). How the data folder is laid out and protected: [Folder storage](docs/FOLDER-STORAGE.md).
 
 ## Import your own schedule
 
@@ -201,7 +201,7 @@ Phase 1 is fully client-side. Phase 2 swaps `LocalDataSource` for a Supabase imp
 
 ## How this project is released
 
-- Every push to `main` and every pull request runs lint, type-check, unit tests, build, end-to-end tests, layout QA at 14 widths, and axe accessibility checks ([ci.yml](.github/workflows/ci.yml)).
+- Every push to `main` and every pull request runs lint, type-check, unit tests, build, end-to-end tests, layout QA at 14 widths, axe accessibility checks, and a live-setup check, plus a Windows job (type-check, unit tests, build, live setup) ([ci.yml](.github/workflows/ci.yml)).
 - Deploys happen only from a `vX.Y.Z` tag, only after the same gates pass on that commit, and only if the tag matches `package.json` ([deploy.yml](.github/workflows/deploy.yml)). The deploy job then checks that the live page, its script bundle, and its stylesheet all load, and that the bundle contains the rule engine.
 - [CHANGELOG.md](CHANGELOG.md), [Release checklist](docs/RELEASE-CHECKLIST.md), [Go/no-go](docs/GO-NO-GO.md), [Rollback runbook](docs/ROLLBACK-RUNBOOK.md).
 

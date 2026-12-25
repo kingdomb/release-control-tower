@@ -1,0 +1,108 @@
+# Running a live copy on your own computer
+
+The hosted site opens on a demo. For real use you set up a **live copy**: the app on your own computer, opening empty, saving into a folder you choose. This works on **Linux, Windows and macOS**.
+
+One command sets it up. It asks three questions: where the app should go, where your data should go, and whether you also want a private copy of your data on GitHub.
+
+## What you need first
+
+| | Linux (Mint, Ubuntu, Debian) | Windows 10 or 11 |
+| --- | --- | --- |
+| Node.js 20.19 or later | `sudo apt install nodejs npm`, or from nodejs.org | `winget install OpenJS.NodeJS.LTS` |
+| Git, to download the project | `sudo apt install git` | `winget install --id Git.Git -e` |
+| Chrome or Edge | Either | Either (Edge is already installed) |
+| Only for the GitHub copy: the GitHub tool | `sudo apt install gh` | `winget install --id GitHub.cli -e` |
+
+On Windows, run the commands in **PowerShell** or **Windows Terminal**. After installing with `winget`, close the terminal and open a new one.
+
+## Set it up
+
+The same four lines on every system:
+
+```
+git clone https://github.com/kingdomb/release-control-tower.git
+cd release-control-tower
+npm ci
+npm run live:setup
+```
+
+It then asks:
+
+1. **Folder for the live app.** Press Enter to accept the suggestion, or type a path.
+2. **Folder for your data.** Keep it separate from the app folder.
+3. **Also keep a private copy of your data on GitHub?** Answer `yes` or `no`. See the next section first.
+
+When it finishes it prints where everything is and the command that starts the app. The live folder contains a `START-HERE.md` written for your computer, with your own paths in it.
+
+To skip the questions, give the answers on the command line:
+
+```
+npm run live:setup -- --live "C:\Users\you\release-control-live" --data "C:\Users\you\release-control-data" --github no
+```
+
+## The GitHub copy, and how sign-in works
+
+Answering **yes** makes your data folder a **private** GitHub repository and sends the day's changes there automatically, so a lost or broken computer does not lose your schedule. Only your GitHub account can see it. Your data then sits on GitHub's servers; if that is not acceptable for your data, answer no.
+
+**You never give this app a password or a token.** Sign-in is done once by GitHub's own tool, in your browser:
+
+```
+gh auth login
+```
+
+Choose **GitHub.com**, then **HTTPS**, then **Login with a web browser**. It shows a short code, opens a GitHub page, and you approve it there. The tool then keeps the sign-in in your system's secure store (the keyring on Linux, Credential Manager on Windows).
+
+Do this **before** running the setup. If you answer yes without being signed in, or without Git and the GitHub tool installed, the setup does not fail: it skips the GitHub step, tells you exactly what to install and run, and you run the setup again afterwards.
+
+What the setup does when you are signed in:
+
+1. Runs `gh auth setup-git`, so Git uses that same sign-in. No SSH keys to create.
+2. Creates a private repository named after your data folder (you can change the name).
+3. Schedules a daily copy: a systemd timer on Linux, a Task Scheduler task on Windows. If the computer was off at the time, it runs soon after the next start.
+
+To send a copy at any moment, or see what the last one did:
+
+```
+node "<live folder>/sync-to-github.mjs"
+```
+
+and read `sync.log` in the live folder. "Sent to GitHub." means it worked.
+
+### Moving to a new computer
+
+1. Do "What you need first" and `gh auth login` on the new computer.
+2. Run `npm run live:setup`, choose an **empty** data folder, answer **yes**, and give the **same repository name**.
+3. The setup sees the repository already exists and downloads your data into the folder.
+4. Start the app, choose that folder in **Set up → Your data**, and select **Trust this folder** once. (The seal key stays in the browser that made it, so a new browser cannot check the seal.)
+
+## Start it
+
+| Linux, macOS | Windows |
+| --- | --- |
+| Run `start.sh` in the live folder | Double-click `start.cmd` in the live folder |
+
+Your browser opens at http://localhost:4180/. Leave that window open while you use the app; close it or press Ctrl+C to stop. Stopping loses nothing.
+
+The first time, connect the app to your data folder: **Set up → Your data → Keep my data in a folder…**, and choose the data folder. After each browser restart the app asks to **Allow access to the folder** again; that is the browser's rule, not a fault.
+
+A small program (`serve.mjs`) shows the app in your browser. It is needed because browsers will not run this kind of app from a file on disk. It only answers to your own computer, and it stores nothing: the browser writes your data straight into your folder.
+
+## Update it
+
+When this project has changed (`git pull`), rebuild the live copy with `update.sh` or `update.cmd` in the live folder, then reload the browser tab. Your data is not touched.
+
+## What differs between the systems
+
+| | Linux | Windows |
+| --- | --- | --- |
+| The app, folder storage, tamper detection, in-folder backups | Yes | Yes |
+| GitHub copy, scheduled daily | Yes (systemd timer) | Yes (Task Scheduler) |
+| Daily copy your own account cannot change | Yes, `scripts/linux/rct-backup` | Not provided. Use **File History** to another drive. |
+| Audit log of every change to the folder | Yes, `scripts/linux/rct-audit-setup` | Not provided. Windows can audit a folder through its own security settings. |
+| Data folder made private to your account | Done by the setup (`chmod 700`) | Your user folder is already private to you; a folder elsewhere keeps its own permissions. |
+
+The Linux-only extras are described in [Folder storage](FOLDER-STORAGE.md).
+
+## How this is checked
+
+Every change to the project is built and tested automatically on both Linux and Windows. On each, the live setup is run into a fresh folder (with a space in its path), the app is served, and the result is checked. The scheduled GitHub copy and the Windows start file are not exercised by those automatic checks, because they need a real account and a desktop.

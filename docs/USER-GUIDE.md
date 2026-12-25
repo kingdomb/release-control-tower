@@ -21,6 +21,8 @@ The first time you open the app it shows a **demo**: made-up data for a fictiona
 
 ### Using it for real
 
+The hosted site and the demo are for looking around. To use the app for real, set up a live copy on your own computer first: the repository file `docs/LIVE-INSTANCE.md` gives the steps for Linux and Windows. A live copy opens empty, so step 1 below is already done.
+
 1. Select **Go live: clear demo data** in the banner. Every piece of demo data is removed: releases, teams, windows, milestones, and the invented DORA history. From then on the app only holds what you put in.
 2. Select **New release**. Type a title, name the team and product (they are created for you), choose the environment and the times, and select **Add release**.
 3. Select **Set up**, then **Windows**, and add your maintenance windows, blackouts and freezes.

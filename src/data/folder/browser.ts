@@ -74,7 +74,6 @@ export async function hasAccess(handle: FileSystemDirectoryHandle, ask: boolean)
   const h = handle as DirHandle;
   // A folder inside the browser's own private file system never needs permission, and some
   // browsers misbehave when asked about one.
-  if (await privatePathOf(handle)) return true;
   if (typeof h.queryPermission !== 'function') return true;
   if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true;
   return ask ? (await h.requestPermission({ mode: 'readwrite' })) === 'granted' : false;
