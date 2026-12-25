@@ -49,7 +49,7 @@ Two more cases:
 
 ## Locking the folder down on Linux
 
-The browser runs as *you*, and it must be able to write to the folder. So the folder cannot be made read-only for your own account while the app is in use. What the operating system can do is keep *other* accounts out, keep a copy you cannot alter by accident, and record who touched what. These are commands to run yourself, in a terminal; adjust the path.
+The browser runs as *you*, and it must be able to write to the folder. So the folder cannot be made read-only for your own account while the app is in use. What the operating system can do is keep *other* accounts out, keep a copy you cannot alter by accident, and record who touched what. These are commands to run yourself, in a terminal; adjust the path. (They are Linux only. For Windows, see [Running a live copy](LIVE-INSTANCE.md).)
 
 ### 1. Keep other accounts out
 
@@ -108,16 +108,19 @@ If the damage happened *before* that day's copy was taken, the newest copy conta
 
 ### 3. Record every change to the folder
 
-The audit service logs which program and which account wrote to the folder:
+The audit service logs which program and which account wrote to the folder. One command switches it on and keeps it on after restarts:
 
 ```bash
-sudo apt install auditd
-sudo auditctl -w /home/YOUR_USER/release-control-tower-data -p wa -k rct-data
-# See what has touched it:
+sudo sh scripts/linux/rct-audit-setup /home/YOUR_USER/release-control-tower-data
+```
+
+Then, to see what has touched the folder:
+
+```bash
 sudo ausearch -k rct-data --start today
 ```
 
-To keep the watch after a reboot, put the `-w …` line (without `sudo auditctl`) in `/etc/audit/rules.d/rct.rules`.
+The app's own saves are recorded too, as your browser. What stands out is anything else: a text editor, a file manager, a script.
 
 ### 4. The strongest option: a separate account
 

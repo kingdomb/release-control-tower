@@ -37,6 +37,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End-to-end, layout QA (14 widths), and axe accessibility
         run: npm run e2e
+      - name: Live setup works (build, files, local server)
+        run: npm run live:check
       - name: Upload QA screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,3 +48,23 @@ jobs:
             qa-output/
             test-results/
           retention-days: 14
+
+  windows:
+    name: Windows: type-check, unit tests, build, live setup
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Live setup works (build, files, local server)
+        run: npm run live:check

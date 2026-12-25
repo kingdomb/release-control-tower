@@ -43,7 +43,13 @@ schedule from an empty start, an in-app user guide, and a larger demo.
   loaded; the app names them and offers to restore the last intact backup. A save is held back if
   another window changed the folder first. See `docs/FOLDER-STORAGE.md`, which also covers
   locking the folder down on Linux.
-- **Live builds.** `VITE_START_EMPTY=1` builds a copy that opens empty instead of on the demo.
+- **Live copy setup for Linux, Windows and macOS.** `npm run live:setup` builds a copy that opens
+  empty, writes start and update commands and a START-HERE page for that computer, creates the
+  data folder, and optionally makes it a private GitHub repository with a daily scheduled copy
+  (systemd timer or Windows Task Scheduler). Sign-in is `gh auth login`; no token is ever asked
+  for. See `docs/LIVE-INSTANCE.md`.
+- **Linux audit script** (`scripts/linux/rct-audit-setup`) to log every change to the data folder.
+- CI: a Windows job, and a live-setup check on both systems.
 - **Linux backup scripts** (`scripts/linux/`): a daily root-owned copy of the data folder with
   retention set in a settings file (30 days, newest 2 always kept), and a restore command.
 - **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of

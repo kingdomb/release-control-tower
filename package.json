@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "qa": "playwright test e2e/layout.spec.ts"
+    "qa": "playwright test e2e/layout.spec.ts",
+    "live:setup": "node scripts/live/setup.mjs",
+    "live:check": "node scripts/live/smoke.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",

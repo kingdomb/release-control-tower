@@ -1,0 +1,33 @@
+#!/bin/sh
+# Record every change made to the Release Control Tower data folder: which program and which
+# account wrote, renamed or deleted something in it. Linux only; run once with sudo:
+#
+#   sudo sh rct-audit-setup /path/to/data-folder
+#
+# Then see what touched the folder with:   sudo ausearch -k rct-data --start today
+# The app's own saves are recorded too (as your browser). What stands out is anything else.
+set -eu
+fail() { echo "rct-audit-setup: $1" >&2; exit 1; }
+[ $# -eq 1 ] || fail "give the data folder, for example: sudo sh $0 /home/you/release-control-data"
+[ "$(id -u)" = 0 ] || fail "run this with sudo"
+DATA="$(cd "$1" 2>/dev/null && pwd)" || fail "folder not found: $1"
+
+if ! command -v auditctl >/dev/null 2>&1; then
+  echo "Installing the audit service..."
+  apt-get install -y auditd || fail "could not install auditd"
+fi
+
+# Kept in a rules file so the watch comes back after every restart.
+mkdir -p /etc/audit/rules.d
+printf '%s\n' "# Release Control Tower data folder: log writes and attribute changes." "-w $DATA -p wa -k rct-data" > /etc/audit/rules.d/rct-data.rules
+systemctl enable --now auditd >/dev/null 2>&1 || true
+# Load it now as well. "Rule exists" just means it was already on.
+augenrules --load >/dev/null 2>&1 || auditctl -w "$DATA" -p wa -k rct-data 2>/dev/null || true
+
+if auditctl -l | grep -q "rct-data"; then
+  echo "Audit log is on for: $DATA"
+  echo "See what touched it:  sudo ausearch -k rct-data --start today"
+  echo "Switch it off:        sudo rm /etc/audit/rules.d/rct-data.rules && sudo augenrules --load"
+else
+  fail "the rule was written but is not active; check 'sudo systemctl status auditd'"
+fi
