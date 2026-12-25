@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DAY, formatDuration, formatRange, formatShort, toInterval } from '../domain/time';
+import { DAY, formatRange, formatShort, toInterval } from '../domain/time';
 import type { Conflict, Dataset } from '../domain/types';
 import { buildCabAgenda, CAB_ROLES, type AgendaChange } from '../export/cabAgenda';
 import { CHANGE_CLASS, planSummary, RULE_LABEL } from '../views/model';
@@ -170,7 +170,7 @@ function ChangeTable({ title, items, tz, decision }: { title: string; items: Age
                     {c.milestones.map((m) => (
                       <div key={m.name} className={m.critical ? 'font-semibold' : 'text-ink-soft'}>
                         <span aria-hidden="true">◆</span> {m.critical ? 'Critical path' : 'Needed'} for {m.name}:{' '}
-                        {m.floatMs < 0 ? `${formatDuration(m.floatMs)} too late` : `${formatDuration(m.floatMs)} spare`}
+                        {m.floatMs < 0 ? `${m.spare} too late` : `${m.spare} spare`}
                       </div>
                     ))}
                     {c.conflictCount > 0 && (

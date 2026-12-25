@@ -76,6 +76,8 @@ export interface Deployment {
   failed: boolean;
   /** Hours until service was restored. Missing while a failure is unresolved or unrecorded. */
   restoreHours?: number;
+  /** The product that was deployed, when known. Lets the metrics be split by product and team. */
+  productId?: Id;
 }
 
 /** Figures typed in by the user for the time before tracking began. */
@@ -134,6 +136,8 @@ export interface Window extends Timed {
   kind: WindowKind;
   name: string;
   scope: WindowScope;
+  /** Windows made together as a repeat (for example every Saturday) share this id. */
+  seriesId?: Id;
 }
 
 /** Non-release reservation of an environment, e.g. a QA test cycle on staging. */
@@ -179,6 +183,23 @@ export interface Conflict {
   suggestions: Suggestion[];
 }
 
+/**
+ * When work happens, for counting spare time in working hours instead of round the clock.
+ * Hours are whole hours of the day in the viewer's time zone; `days` uses 0 = Sunday.
+ */
+export interface WorkingTime {
+  enabled: boolean;
+  days: number[];
+  startHour: number;
+  endHour: number;
+}
+
+export interface Settings {
+  workingTime: WorkingTime;
+}
+
+export const defaultSettings = (): Settings => ({ workingTime: { enabled: false, days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17 } });
+
 export interface Dataset {
   teams: Team[];
   products: Product[];
@@ -193,6 +214,7 @@ export interface Dataset {
   /** Deployment history that does not come from releases on the calendar. */
   deployments: Deployment[];
   dora: DoraSettings;
+  settings: Settings;
 }
 
 export const emptyDataset = (): Dataset => ({
@@ -208,4 +230,5 @@ export const emptyDataset = (): Dataset => ({
   milestones: [],
   deployments: [],
   dora: { trackingStart: null, baseline: null },
+  settings: defaultSettings(),
 });

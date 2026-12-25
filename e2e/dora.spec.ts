@@ -48,3 +48,39 @@ test('DORA metrics: four tiles against baseline, a bar graph per metric, and two
   await page.getByRole('button', { name: 'Back to calendar' }).click();
   await expect(page.getByRole('complementary', { name: 'Conflict panel' })).toBeVisible();
 });
+
+test('DORA metrics: collective by default, and by team or by product', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'DORA metrics' }).click();
+  const scope = page.getByLabel('Show the metrics for');
+  await expect(scope).toHaveValue('');
+  const tile = page.locator('[data-metric="frequency"]');
+  const collective = await tile.innerText();
+
+  // Compare by team: one row per team, each with its own figures.
+  const byTeam = page.locator('table[data-compare="team"]');
+  await expect(byTeam.locator('tbody tr')).toHaveCount(15);
+  await expect(byTeam.locator('tbody tr').filter({ hasText: 'Checkout' })).toContainText(/per week/);
+  await page.getByRole('group', { name: 'Compare by' }).getByRole('button', { name: 'By product' }).click();
+  await expect(page.locator('table[data-compare="product"] tbody tr')).toHaveCount(22);
+  await page.screenshot({ path: 'qa-output/dora-compare.png', fullPage: true });
+
+  // Selecting a name narrows every tile and chart to it.
+  await page.getByRole('group', { name: 'Compare by' }).getByRole('button', { name: 'By team' }).click();
+  await byTeam.getByRole('button', { name: 'Checkout', exact: true }).click();
+  await expect(scope).toHaveValue('t:team-checkout');
+  await expect(page.getByRole('heading', { name: 'The four metrics: Checkout' })).toBeVisible();
+  expect(await tile.innerText()).not.toBe(collective);
+  await expect(tile).toContainText('Baseline:');
+  await expect(page.getByRole('img', { name: /Deployment Frequency by week/ })).toBeVisible();
+  await expect(page.getByText('Baseline settings', { exact: true })).toHaveCount(0);
+
+  // One product, from the list.
+  await scope.selectOption({ label: 'Payments API' });
+  await expect(page.getByRole('heading', { name: 'The four metrics: Payments API' })).toBeVisible();
+
+  // And back to everything together.
+  await scope.selectOption({ label: 'Everything together (collective)' });
+  expect(await tile.innerText()).toBe(collective);
+  await expect(page.getByText('Baseline settings', { exact: true })).toBeVisible();
+});

@@ -81,7 +81,7 @@ test('live data kept in a folder: saved in sub-folders, reopened, and protected 
   expect(Object.keys(manifest.files).sort()).toEqual([
     'dora/deployments.json', 'dora/settings.json', 'guardrails/bookings.json', 'guardrails/windows.json', 'milestones/milestones.json',
     'schedule/change-requests.json', 'schedule/dependencies.json', 'schedule/releases.json', 'setup/config-items.json',
-    'setup/environments.json', 'setup/products.json', 'setup/teams.json',
+    'setup/environments.json', 'setup/products.json', 'setup/settings.json', 'setup/teams.json',
   ]);
   expect(manifest.seal).toMatch(/^[0-9a-f]{64}$/);
   expect(JSON.parse(await readFile(page, ['schedule', 'releases.json']))).toMatchObject([{ title: 'Orders API 2.4' }]);

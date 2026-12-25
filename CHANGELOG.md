@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-25
+
+Five things that got in the way of daily use.
+
+### Added
+- **Repeating windows.** One form makes a weekly series of windows (2 to 104 weeks) at the same
+  time of day. A series can be changed together or removed together.
+- **Changing windows and bookings** on screen, instead of removing and re-adding them.
+- **Renaming teams and products,** and moving a product to another team.
+- **Systems on screen.** Set up the systems releases touch and what each depends on; tick them in
+  a release's details. Before, this could only be imported.
+- **Spare time in working hours.** Choose working days and hours; milestones, release details, the
+  what-if box and the CAB agenda then count only those hours ("2 working days 3h").
+- **DORA by team and by product.** Show the metrics for everything together, one team, or one
+  product, and compare teams or products side by side. Deployments carry their product.
+
+### Changed
+- Stored data is schema version 4 (settings, window series, deployment product). Earlier schedules
+  and data folders are upgraded on load.
+- The Set up dialog's empty-windows note wrongly said every Normal production change is flagged
+  until a maintenance window exists. The rule applies only once at least one exists; the text and
+  the guide now say so.
+
 ## [0.2.1] - 2026-12-25
 
 Problems now announce themselves, and a phone layout fix.
@@ -126,6 +149,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.3.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.3.0
 [0.2.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.1.1

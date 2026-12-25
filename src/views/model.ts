@@ -1,4 +1,4 @@
-import { formatDuration, formatShort } from '../domain/time';
+import { formatShort } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Id, Release, RuleId, Window } from '../domain/types';
 import type { MilestonePlan, MilestoneStatus } from '../engine/milestones';
 
@@ -72,8 +72,8 @@ export const MILESTONE_STATUS: Record<MilestoneStatus, { label: string; tone: 'g
   empty: { label: 'Nothing assigned', tone: 'muted' },
 };
 
-/** "2h to spare" or "late by 3h". */
-export const spareText = (ms: number) => (ms < 0 ? `late by ${formatDuration(ms)}` : `${formatDuration(ms)} to spare`);
+/** "2h to spare" or "late by 3h". `amount` is the size in words; `late` says which side of zero. */
+export const spareText = (amount: string, late: boolean) => (late ? `late by ${amount}` : `${amount} to spare`);
 
 /** One plain sentence on where a milestone stands. */
 export function planSummary(plan: MilestonePlan, timeZone: string, title: (id: Id) => string): string {
@@ -83,11 +83,11 @@ export function planSummary(plan: MilestonePlan, timeZone: string, title: (id: I
     case 'cycle':
       return `Cannot be planned: ${(plan.cycle ?? []).map(title).join(', ')} wait on each other in a circle.`;
     case 'late':
-      return `Late by ${formatDuration(plan.slackMs!)}: as scheduled, the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}.`;
+      return `Late by ${plan.spare}: as scheduled, the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}.`;
     case 'tight':
-      return `Tight: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, only ${formatDuration(plan.slackMs!)} before it is due.`;
+      return `Tight: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, only ${plan.spare} before it is due.`;
     case 'on-track':
-      return `On track: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, ${formatDuration(plan.slackMs!)} before it is due.`;
+      return `On track: the last release finishes ${formatShort(plan.projectedFinish!, timeZone)}, ${plan.spare} before it is due.`;
   }
 }
 
@@ -97,19 +97,21 @@ export interface ChainMark {
   /** Position on the critical path (1 = first), or null for a release that is needed but has room. */
   step: number | null;
   floatMs: number;
+  /** Spare time in words, as shown (working hours when that is switched on). */
+  spare: string;
 }
 
 export function chainMarks(plan: MilestonePlan | undefined): Map<Id, ChainMark> {
   const out = new Map<Id, ChainMark>();
   let n = 0;
   for (const s of plan?.steps ?? []) {
-    out.set(s.releaseId, { milestone: plan!.milestone.name, step: s.critical ? ++n : null, floatMs: s.floatMs });
+    out.set(s.releaseId, { milestone: plan!.milestone.name, step: s.critical ? ++n : null, floatMs: s.floatMs, spare: s.spare });
   }
   return out;
 }
 
 export const markDescription = (m: ChainMark) =>
-  m.step ? `Critical path to ${m.milestone}, step ${m.step}, ${spareText(m.floatMs)}.` : `Needed for ${m.milestone}, ${spareText(m.floatMs)}.`;
+  m.step ? `Critical path to ${m.milestone}, step ${m.step}, ${spareText(m.spare, m.floatMs < 0)}.` : `Needed for ${m.milestone}, ${spareText(m.spare, m.floatMs < 0)}.`;
 
 /** Accessible name and native tooltip for a strip. */
 export function stripDescription(release: Release, conflicts: Conflict[], when: string, mark?: ChainMark): string {

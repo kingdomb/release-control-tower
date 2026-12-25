@@ -61,7 +61,7 @@ describe('CAB agenda', () => {
     // Week 2 holds the Checkout relaunch production releases; week 6 the late Partner launch.
     const w2 = buildCabAgenda(ds, conflicts, week(2), 'UTC');
     const cart = w2.changes.normal.find((c) => c.release.id === 'rel-m1-cart-prod')!;
-    expect(cart.milestones).toEqual([{ name: 'Checkout relaunch go-live', floatMs: 2 * 3_600_000, critical: true }]);
+    expect(cart.milestones).toEqual([{ name: 'Checkout relaunch go-live', floatMs: 2 * 3_600_000, spare: '2h', critical: true }]);
     expect(w2.milestones.map((p) => p.milestone.id)).toEqual(['ms-checkout-relaunch', 'ms-mobile-launch']);
     expect(w2.risks.filter((r) => r.kind === 'milestone')).toEqual([]);
 

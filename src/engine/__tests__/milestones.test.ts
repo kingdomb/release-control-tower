@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { HOUR } from '../../domain/time';
+import { formatWorking, HOUR, workingMsBetween } from '../../domain/time';
 import type { Dataset, Dependency } from '../../domain/types';
 import { evaluate } from '../evaluate';
 import { findCycles } from '../graph';
-import { milestonePlans, plansByRelease, usableFloat } from '../milestones';
+import { milestonePlans, plansByRelease, span, usableFloat } from '../milestones';
 import { at, baseDataset, deepFreeze, rel, UTC } from './fixtures';
 
 const waits = (releaseId: string, dependsOnReleaseId: string): Dependency => ({ releaseId, dependsOnReleaseId });
@@ -166,5 +166,68 @@ describe('circular dependencies', () => {
     ds.dependencies.push(waits('api', 'go'));
     ds.releases[1] = { ...ds.releases[1]!, status: 'cancelled' };
     expect(evaluate(ds, { ...UTC, withSuggestions: false }).filter((c) => c.id.includes('cycle'))).toEqual([]);
+  });
+});
+
+describe('spare time in working hours', () => {
+  const office = { enabled: true, days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17 };
+  const ms = (from: string, to: string, tz = 'UTC') => workingMsBetween(Date.parse(at(from)), Date.parse(at(to)), office, tz) / HOUR;
+
+  it('counts only the hours inside working days', () => {
+    expect(ms('2026-03-10T10:00', '2026-03-10T12:00')).toBe(2); // inside one day
+    expect(ms('2026-03-10T16:00', '2026-03-11T10:00')).toBe(2); // 16-17, then 9-10
+    expect(ms('2026-03-10T18:00', '2026-03-11T08:00')).toBe(0); // all outside
+    expect(ms('2026-03-13T17:00', '2026-03-16T10:00')).toBe(1); // Friday evening to Monday 10:00
+    expect(ms('2026-03-09T00:00', '2026-03-16T00:00')).toBe(40); // a whole week
+    expect(ms('2026-03-10T12:00', '2026-03-10T12:00')).toBe(0);
+  });
+
+  it('reads the hours in the given time zone, including a short day at a clock change', () => {
+    // 09:00-17:00 in New York on Tue 10 Mar 2026 (EDT, UTC-4) is 13:00-21:00 UTC.
+    expect(ms('2026-03-10T12:00', '2026-03-10T15:00', 'America/New_York')).toBe(2);
+    // Sunday 8 March 2026 loses an hour in New York; Monday's working day is still eight hours.
+    expect(ms('2026-03-07T00:00', '2026-03-10T04:00', 'America/New_York')).toBe(8);
+  });
+
+  it('writes working time in working days', () => {
+    expect(formatWorking(19 * HOUR, 8 * HOUR)).toBe('2 working days 3h');
+    expect(formatWorking(8 * HOUR, 8 * HOUR)).toBe('1 working day');
+    expect(formatWorking(5.5 * HOUR, 8 * HOUR)).toBe('5h 30m');
+    expect(formatWorking(0, 8 * HOUR)).toBe('0h');
+  });
+
+  it('shows plans on the working clock when switched on, without changing which releases are critical', () => {
+    const plain = plan(chain());
+    const ds = chain({ settings: { workingTime: office } });
+    const p = plan(ds);
+    expect(p.clock).toBe('working');
+    expect(plain.clock).toBe('elapsed');
+    // go finishes Wed 16:00, due Wed 22:00: six hours on the clock, one of them (16-17) at work.
+    expect([plain.spare, p.spare]).toEqual(['6h', '1h']);
+    // app finishes Tue 18:00 and may finish as late as Wed 20:00: 26h on the clock, Wed 9-17 at work.
+    const app = (x: typeof p) => x.steps.find((s) => s.releaseId === 'app')!;
+    expect([app(plain).spare, app(p).spare]).toEqual(['1d 2h', '1 working day']);
+    expect(p.steps.map((s) => [s.releaseId, s.critical])).toEqual(plain.steps.map((s) => [s.releaseId, s.critical]));
+    expect(p.steps.map((s) => s.floatMs)).toEqual(plain.steps.map((s) => s.floatMs));
+  });
+
+  it('calls a plan tight when less than one working day is left', () => {
+    // Due Fri 13 Mar 12:00; go finishes Wed 16:00: 44h on the clock (not tight), 1 + 8 + 3 = 12 working hours (not tight).
+    const roomy = chain({ milestones: [{ id: 'm', name: 'Launch', dueAt: at('2026-03-13T12:00') }], settings: { workingTime: office } });
+    expect(plan(roomy)).toMatchObject({ status: 'on-track', spare: '1 working day 4h' });
+    // Due Thu 12 Mar 12:00: 20h on the clock would be "tight" either way; 4 working hours is.
+    const close = chain({ milestones: [{ id: 'm', name: 'Launch', dueAt: at('2026-03-12T12:00') }], settings: { workingTime: office } });
+    expect(plan(close)).toMatchObject({ status: 'tight', spare: '4h' });
+    // Due Mon 16 Mar 10:00: 114h on the clock is plenty, but over a weekend it is 1 + 8 + 8 + 1 = 18 working hours.
+    const weekend = chain({ milestones: [{ id: 'm', name: 'Launch', dueAt: at('2026-03-16T10:00') }], settings: { workingTime: office } });
+    expect(plan(weekend).spare).toBe('2 working days 2h');
+  });
+
+  it('reports lateness on the same clock', () => {
+    const late = chain({ milestones: [{ id: 'm', name: 'Launch', dueAt: at('2026-03-10T16:00') }], settings: { workingTime: office } });
+    // go finishes Wed 16:00, a day after it was due: 1 (Tue 16-17) + 7 (Wed 9-16) working hours.
+    expect(plan(late)).toMatchObject({ status: 'late', spare: '1 working day' });
+    expect(plan(late).spareMs).toBe(-8 * HOUR);
+    expect(span(late, Date.parse(at('2026-03-10T16:00')), 2 * HOUR, UTC)).toEqual({ ms: HOUR, text: '1h', clock: 'working' });
   });
 });

@@ -10,20 +10,21 @@
  * All seed times are UTC instants, so the result does not depend on the viewer's time zone.
  */
 import { DAY, HOUR, iso } from '../../domain/time';
-import type {
-  ChangeClass,
-  ChangeRequest,
-  ConfigItem,
-  Dataset,
-  Dependency,
-  Environment,
-  EnvironmentBooking,
-  Milestone,
-  Product,
-  Release,
-  RuleId,
-  Team,
-  Window,
+import {
+  defaultSettings,
+  type ChangeClass,
+  type ChangeRequest,
+  type ConfigItem,
+  type Dataset,
+  type Dependency,
+  type Environment,
+  type EnvironmentBooking,
+  type Milestone,
+  type Product,
+  type Release,
+  type RuleId,
+  type Team,
+  type Window,
 } from '../../domain/types';
 import { mockDora } from '../../dora/mock';
 import { slotIsClear } from '../../engine/suggest';
@@ -434,7 +435,7 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
   const total = opts.releaseCount ?? 80;
 
   // Deployment history for the DORA metrics: 12 baseline weeks, then 12 tracked weeks up to this one.
-  const history = mockDora(new Date(anchor));
+  const history = mockDora(new Date(anchor), undefined, products.map((p) => p.id));
 
   const planted = plantedReleases(c);
   const programme = milestoneReleases(c);
@@ -452,6 +453,7 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     milestones: programme.milestones,
     deployments: history.deployments,
     dora: { trackingStart: iso(history.trackedStart), baseline: null },
+    settings: defaultSettings(),
   };
   for (const r of fixed) {
     const cr = changeRequestFor(c, r);

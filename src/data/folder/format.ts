@@ -8,7 +8,7 @@ import { validateDataset } from '../import/parse';
  *   manifest.json                 what was saved, a fingerprint of every file, and a seal
  *   READ-ME.txt                   tells a person who finds the folder not to edit it
  *   schedule/    releases, dependencies, change requests
- *   setup/       teams, products, environments, configuration items
+ *   setup/       teams, products, environments, configuration items, settings
  *   guardrails/  windows, bookings
  *   milestones/  milestones
  *   dora/        deployment history, baseline settings
@@ -55,6 +55,7 @@ export const FILES: [string, string, keyof Dataset][] = [
   ['setup', 'products.json', 'products'],
   ['setup', 'environments.json', 'environments'],
   ['setup', 'config-items.json', 'configItems'],
+  ['setup', 'settings.json', 'settings'],
   ['guardrails', 'windows.json', 'windows'],
   ['guardrails', 'bookings.json', 'bookings'],
   ['milestones', 'milestones.json', 'milestones'],
@@ -235,7 +236,7 @@ export async function readFolderUnchecked(root: Dir): Promise<{ state: StoredSta
     if (text == null) continue;
     const value = parseJson(text);
     if (value === undefined) errors.push(`${pathOf(sub, file)} is not valid JSON and was skipped.`);
-    else if (key !== 'dora' && !Array.isArray(value)) errors.push(`${pathOf(sub, file)} should hold a list and was skipped.`);
+    else if (key !== 'dora' && key !== 'settings' && !Array.isArray(value)) errors.push(`${pathOf(sub, file)} should hold a list and was skipped.`);
     else input[key] = value;
   }
   const checked = validateDataset(input as Partial<Dataset>);

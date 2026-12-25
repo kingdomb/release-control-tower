@@ -40,7 +40,10 @@ const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 const FROM = { perWeek: 7, failureRate: 0.28, leadHours: 9 * 24, restoreHours: 20 };
 const TO = { perWeek: 21, failureRate: 0.08, leadHours: 40, restoreHours: 2.5 };
 
-export function mockDora(now: Date = new Date(), seed = DORA_SEED): DoraData {
+/** `productIds`, when given, spreads the deployments across those products so the metrics can be split. */
+export function mockDora(now: Date = new Date(), seed = DORA_SEED, productIds: string[] = []): DoraData {
+  // A separate stream, so giving deployments a product does not change any other invented figure.
+  const pick = mulberry32(seed + 1);
   const end = weekStart(now.getTime());
   const trackedStart = end - TRACKED_WEEKS * WEEK;
   const baselineStart = trackedStart - BASELINE_WEEKS * WEEK;
@@ -65,6 +68,7 @@ export function mockDora(now: Date = new Date(), seed = DORA_SEED): DoraData {
         // Spread around the median: some changes are quick, a few wait a long time.
         leadTimeHours: Math.round(leadMedian * Math.exp((rng.next() + rng.next() - 1) * 0.8) * 10) / 10,
         failed,
+        ...(productIds.length ? { productId: pick.pick(productIds) } : {}),
         ...(failed ? { restoreHours: Math.round(restoreMean * (0.3 + rng.next() * 1.4) * 10) / 10 } : {}),
       });
     }

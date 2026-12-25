@@ -3,7 +3,7 @@ import { DAY, formatDuration, formatShort, HOUR } from '../domain/time';
 import type { Dataset, DoraBaseline } from '../domain/types';
 import { change, QUICK_RESTORE_HOURS, type DoraSummary, type MetricKey, type Outcomes } from '../dora/metrics';
 import { CHART } from '../dora/palette';
-import { doraReport } from '../dora/report';
+import { COLLECTIVE, doraBreakdown, doraReport, type DoraScope } from '../dora/report';
 import { BarChart, PieChart, type Bar, type Slice } from './DoraCharts';
 
 interface Props {
@@ -105,8 +105,20 @@ const slices = (o: Outcomes): Slice[] => [
  * Deployments are the completed Production releases on the calendar plus any recorded history.
  */
 export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
-  const report = useMemo(() => doraReport(ds, timeZone, Date.now()), [ds, timeZone]);
+  const [scope, setScope] = useState<DoraScope>(COLLECTIVE);
+  const [compare, setCompare] = useState<'team' | 'product'>('team');
+  const now = useMemo(() => Date.now(), []);
+  const report = useMemo(() => doraReport(ds, timeZone, now, scope), [ds, timeZone, now, scope]);
+  const rows = useMemo(() => doraBreakdown(ds, timeZone, now, compare), [ds, timeZone, now, compare]);
   const [metric, setMetric] = useState<MetricKey>('frequency');
+  const scoped = !!(scope.teamId || scope.productId);
+  const scopeName = scope.productId
+    ? (ds.products.find((p) => p.id === scope.productId)?.name ?? 'this product')
+    : scope.teamId
+      ? (ds.teams.find((t) => t.id === scope.teamId)?.name ?? 'this team')
+      : 'Everything together';
+  const scopeValue = scope.productId ? `p:${scope.productId}` : scope.teamId ? `t:${scope.teamId}` : '';
+  const pickScope = (v: string) => setScope(v.startsWith('p:') ? { teamId: null, productId: v.slice(2) } : v.startsWith('t:') ? { teamId: v.slice(2), productId: null } : COLLECTIVE);
   const { tracked, baseline } = report;
 
   const def = METRICS.find((m) => m.key === metric)!;
@@ -149,7 +161,43 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           </p>
         )}
 
-        {!tracked && (
+        <div className="no-print mt-4 grid gap-3 sm:grid-cols-[minmax(0,22rem)_1fr] sm:items-end">
+          <div>
+            <label className="label" htmlFor="dora-scope">
+              Show the metrics for
+            </label>
+            <select id="dora-scope" className="field" value={scopeValue} onChange={(e) => pickScope(e.target.value)}>
+              <option value="">Everything together (collective)</option>
+              {ds.teams.length > 0 && (
+                <optgroup label="One team">
+                  {ds.teams.map((t) => (
+                    <option key={t.id} value={`t:${t.id}`}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {ds.products.length > 0 && (
+                <optgroup label="One product">
+                  {ds.products.map((p) => (
+                    <option key={p.id} value={`p:${p.id}`}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+          {scoped && (
+            <p className="text-sm text-ink-soft">
+              Showing <strong className="text-ink">{scopeName}</strong> only.{' '}
+              {ds.dora.baseline ? 'The baseline figures you entered describe everything together, so they are not used for one team or product.' : ''}
+            </p>
+          )}
+        </div>
+        <h2 className="mt-4 hidden font-cond text-2xl font-semibold print:block">{scopeName}</h2>
+
+        {!tracked && !scoped && (
           <section className="mt-4 rounded border border-dashed border-rule p-4 text-sm" aria-labelledby="dora-start">
             <h2 id="dora-start" className="font-cond text-xl font-semibold">
               Nothing to measure yet
@@ -183,7 +231,9 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           <div>
             <dt className="inline font-semibold">Tracked: </dt>
             <dd className="inline">
-              {tracked
+              {scoped && !tracked
+                ? `No deployments recorded for ${scopeName} yet.`
+                : tracked
                 ? `${tracked.weeks} week${tracked.weeks === 1 ? '' : 's'}, ${range(tracked.from, tracked.to)}, ${tracked.summary.deployments} deployment${tracked.summary.deployments === 1 ? '' : 's'}.`
                 : 'No deployments recorded yet.'}
             </dd>
@@ -192,7 +242,7 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
 
         <section className="mt-6" aria-labelledby="dora-summary">
           <h2 id="dora-summary" className="font-cond text-xl font-semibold">
-            The four metrics
+            The four metrics{scoped ? `: ${scopeName}` : ''}
           </h2>
           <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {METRICS.map((m) => {
@@ -223,7 +273,78 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           </ul>
         </section>
 
-        <BaselineSettings key={JSON.stringify(ds.dora)} ds={ds} hasHistory={baseline?.source === 'history'} onCommit={onCommit} />
+        {!scoped && <BaselineSettings key={JSON.stringify(ds.dora)} ds={ds} hasHistory={baseline?.source === 'history'} onCommit={onCommit} />}
+
+        <section className="mt-8" aria-labelledby="dora-compare">
+          <h2 id="dora-compare" className="font-cond text-xl font-semibold">
+            Compare
+          </h2>
+          <div role="group" aria-label="Compare by" className="no-print mt-2 flex flex-wrap gap-1">
+            <button type="button" className="btn" aria-pressed={compare === 'team'} onClick={() => setCompare('team')}>
+              By team
+            </button>
+            <button type="button" className="btn" aria-pressed={compare === 'product'} onClick={() => setCompare('product')}>
+              By product
+            </button>
+          </div>
+          {rows.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">No deployments recorded yet.</p>
+          ) : (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[46rem] border-collapse text-left text-sm tabular-nums" data-compare={compare}>
+                <caption className="pb-1 text-left text-xs text-ink-soft">
+                  Tracked period, one row per {compare}. An arrow compares with that {compare}'s own history before tracking began, when there is any.
+                  Select a name to see its charts.
+                </caption>
+                <thead>
+                  <tr className="border-b-2 border-ink">
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">{compare === 'team' ? 'Team' : 'Product'}</th>
+                    <th scope="col" className="py-1.5 pr-3 font-semibold">Deployments</th>
+                    {METRICS.map((m) => (
+                      <th key={m.key} scope="col" className="py-1.5 pr-3 font-semibold">
+                        {m.short}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const value = r.id === null ? null : compare === 'team' ? `t:${r.id}` : `p:${r.id}`;
+                    return (
+                      <tr key={r.id ?? 'none'} className={`border-b border-rule align-top ${value && value === scopeValue ? 'bg-approach-tint/60' : ''}`}>
+                        <th scope="row" className="py-1 pr-3 font-medium">
+                          {value ? (
+                            <button type="button" className="min-h-[32px] text-left underline decoration-rule underline-offset-2 hover:decoration-ink" onClick={() => pickScope(value)}>
+                              {r.name}
+                            </button>
+                          ) : (
+                            r.name
+                          )}
+                        </th>
+                        <td className="py-1.5 pr-3">{r.tracked?.deployments ?? 0}</td>
+                        {METRICS.map((m) => {
+                          const c = change(m.key, r.baseline ? r.baseline[m.key] : null, r.tracked ? r.tracked[m.key] : null);
+                          const v = VERDICT[c.verdict];
+                          return (
+                            <td key={m.key} className="py-1.5 pr-3">
+                              {r.tracked ? m.text(r.tracked[m.key]) : '–'}
+                              {v.word && c.verdict !== 'same' && (
+                                <span className={`block text-xs font-semibold ${v.tone}`}>
+                                  <span aria-hidden="true">{v.arrow} </span>
+                                  {v.word}
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         {bars.length > 0 && (
           <section className="mt-8" aria-labelledby="dora-trend">

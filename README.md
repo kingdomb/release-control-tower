@@ -35,9 +35,10 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | `.ics` export for all teams or one team | Export .ics |
 | Printable weekly CAB agenda for a Minimum Viable CAB | CAB agenda |
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
-| Add and delete releases on screen; set up teams, products, maintenance windows, blackouts, freezes, and bookings; back up and restore everything | New release, Set up |
+| Add and delete releases on screen; set up and change teams, products, systems, bookings, and windows, including weekly repeating windows; back up and restore everything | New release, Set up |
+| Spare time counted round the clock or in working hours only | Set up → Working time |
 | Keep live data in a local folder (no server): sub-folders by kind, daily backups, and fingerprints plus a seal so changes made outside the app are caught ([details](docs/FOLDER-STORAGE.md)) | Set up → Your data |
-| DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, with a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
+| DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, for everything together, one team, or one product, with a comparison table, a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |

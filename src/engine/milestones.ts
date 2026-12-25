@@ -1,5 +1,5 @@
-import { DAY, MINUTE, type Interval } from '../domain/time';
-import type { Dataset, Id, Milestone } from '../domain/types';
+import { DAY, formatDuration, formatWorking, MINUTE, workDayMs, workingMsBetween, type Interval } from '../domain/time';
+import { defaultSettings, type Dataset, type Id, type Milestone } from '../domain/types';
 import { buildContext, type EvalOptions } from './context';
 import { envDoubleBooking } from './envDoubleBooking';
 import { findCycles } from './graph';
@@ -27,8 +27,14 @@ export interface PlanStep {
   projectedEnd: number;
   /** Latest it can finish without the milestone being missed. */
   latestEnd: number;
-  /** Spare time: latestEnd - projectedEnd. Negative when the milestone is already missed through this release. */
+  /** Spare time on the clock: latestEnd - projectedEnd. Negative when the milestone is already missed through this release. */
   floatMs: number;
+  /**
+   * Spare time as it is shown: the same as floatMs, or only the working hours in that stretch
+   * when working time is switched on. `spare` is the amount in words, without a sign.
+   */
+  spareMs: number;
+  spare: string;
   /** On the critical path: no release in the plan has less spare time. */
   critical: boolean;
   /** Assigned to the milestone itself, as opposed to being something a deliverable waits for. */
@@ -47,6 +53,11 @@ export interface MilestonePlan {
   projectedFinish: number | null;
   /** dueAt - projectedFinish: the spare time of the critical path. Negative = late by that much. */
   slackMs: number | null;
+  /** The slack as it is shown (see PlanStep.spareMs), and in words. */
+  spareMs: number | null;
+  spare: string;
+  /** How spare time is counted for this plan. */
+  clock: 'elapsed' | 'working';
   /** The releases that wait on each other, when status is `cycle`. */
   cycle: Id[] | null;
 }
@@ -62,8 +73,21 @@ export interface MilestonePlan {
  *   it, run back to back, still meets the date.
  * The difference is the release's spare time. The releases with the least are the critical path.
  */
+/**
+ * A stretch of time as it should be shown: the hours on the clock, or only the working hours
+ * in it when working time is switched on. `ms` may be negative (the stretch runs backwards).
+ */
+export function span(ds: Dataset, from: number, ms: number, opts: EvalOptions): { ms: number; text: string; clock: 'elapsed' | 'working' } {
+  const wt = (ds.settings ?? defaultSettings()).workingTime;
+  if (!wt.enabled) return { ms, text: formatDuration(ms), clock: 'elapsed' };
+  const worked = workingMsBetween(Math.min(from, from + ms), Math.max(from, from + ms), wt, opts.timeZone);
+  return { ms: ms < 0 ? -worked : worked, text: formatWorking(worked, workDayMs(wt)), clock: 'working' };
+}
+
 export function milestonePlans(ds: Dataset, opts: EvalOptions): MilestonePlan[] {
   const ctx = buildContext(ds, opts);
+  const wt = (ds.settings ?? defaultSettings()).workingTime;
+  const clock = wt.enabled ? ('working' as const) : ('elapsed' as const);
   const activeIds = new Set(ctx.active.map((r) => r.id));
   const waitsFor = new Map<Id, Id[]>();
   for (const d of ds.dependencies) {
@@ -73,7 +97,7 @@ export function milestonePlans(ds: Dataset, opts: EvalOptions): MilestonePlan[] 
 
   return ds.milestones.map((milestone): MilestonePlan => {
     const dueAt = Date.parse(milestone.dueAt);
-    const blank = { milestone, dueAt, steps: [], projectedFinish: null, slackMs: null, cycle: null };
+    const blank = { milestone, dueAt, steps: [], projectedFinish: null, slackMs: null, spareMs: null, spare: '', clock, cycle: null };
     const deliverables = ctx.active.filter((r) => r.milestoneId === milestone.id).map((r) => r.id);
     if (!deliverables.length || Number.isNaN(dueAt)) return { ...blank, status: 'empty' };
 
@@ -124,12 +148,15 @@ export function milestonePlans(ds: Dataset, opts: EvalOptions): MilestonePlan[] 
     const steps = order
       .map((id): PlanStep => {
         const floatMs = latestEnd.get(id)! - projectedEnd.get(id)!;
+        const shown = span(ds, projectedEnd.get(id)!, floatMs, opts);
         return {
           releaseId: id,
           iv: iv.get(id)!,
           projectedEnd: projectedEnd.get(id)!,
           latestEnd: latestEnd.get(id)!,
           floatMs,
+          spareMs: shown.ms,
+          spare: shown.text,
           critical: floatMs <= slackMs,
           deliverable: isDeliverable.has(id),
           waitsFor: waitsFor.get(id) ?? [],
@@ -137,13 +164,19 @@ export function milestonePlans(ds: Dataset, opts: EvalOptions): MilestonePlan[] 
       })
       .sort((a, b) => a.iv.start - b.iv.start || a.releaseId.localeCompare(b.releaseId));
 
+    const shown = span(ds, projectedFinish, slackMs, opts);
+    // Tight is "less than a day to spare": a day on the clock, or one working day.
+    const tight = wt.enabled ? shown.ms < workDayMs(wt) : slackMs < TIGHT_MS;
     return {
       milestone,
       dueAt,
-      status: slackMs < 0 ? 'late' : slackMs < TIGHT_MS ? 'tight' : 'on-track',
+      status: slackMs < 0 ? 'late' : tight ? 'tight' : 'on-track',
       steps,
       projectedFinish,
       slackMs,
+      spareMs: shown.ms,
+      spare: shown.text,
+      clock,
       cycle: null,
     };
   });
