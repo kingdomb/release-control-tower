@@ -96,6 +96,14 @@ test('live data kept in a folder: saved in sub-folders, reopened, and protected 
   await drawer.getByRole('button', { name: 'Preview impact' }).click();
   await drawer.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(async () => JSON.parse(await readFile(page, ['schedule', 'releases.json']))[0].title).toBe('Orders API 2.5');
+  // Wait for the whole save to finish (the manifest is written last) before closing the page.
+  await expect
+    .poll(async () => {
+      const text = await readFile(page, ['schedule', 'releases.json']);
+      const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      return JSON.parse(await readFile(page, ['manifest.json'])).files['schedule/releases.json'] === hash;
+    })
+    .toBe(true);
 
   // Closing and reopening the page loads from the folder.
   await open(page);

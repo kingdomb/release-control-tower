@@ -137,6 +137,27 @@ describe('tamper detection', () => {
   });
 });
 
+describe('a save that is cut short', () => {
+  it('is caught on the next open, and the backup on offer is the newest state', async () => {
+    const root = memoryDir();
+    const cache = emptyCache();
+    const first = state();
+    await writeFolder(root, first, mine, cache);
+    // The next save dies just before the manifest is written (the tab is closed, the power goes).
+    const next = { ...first, savedAt: '2026-10-07T13:00:00.000Z', dataset: { ...first.dataset, teams: [{ id: 't-only', name: 'Only' }] } };
+    const write = root.write;
+    root.write = async (file, text) => {
+      if (file === MANIFEST) throw new Error('interrupted');
+      return write(file, text);
+    };
+    await expect(writeFolder(root, next, mine, cache)).rejects.toThrow('interrupted');
+    root.write = write;
+
+    expect(await readFolder(root, mine, emptyCache())).toEqual({ ok: false, problem: { kind: 'changed', files: ['setup/teams.json'], manifestAltered: false } });
+    expect((await latestBackup(root, mine))!.state.dataset.teams).toEqual([{ id: 't-only', name: 'Only' }]);
+  });
+});
+
 describe('backups', () => {
   it('keeps one copy per day, the newest fourteen, and restores the latest intact one', async () => {
     const root = memoryDir();

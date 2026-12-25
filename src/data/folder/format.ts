@@ -120,8 +120,9 @@ export class FolderConflict extends Error {
 }
 
 /**
- * Write the state into the folder: changed data files first, the manifest last, so a save
- * that is cut short leaves the old manifest and is caught as a mismatch rather than believed.
+ * Write the state into the folder: changed data files first, then the day's backup, and the
+ * manifest last, so a save that is cut short leaves the old manifest and is caught as a
+ * mismatch rather than believed.
  * Throws FolderConflict if the manifest on disk is not the one this session last saw.
  */
 export async function writeFolder(root: Dir, state: StoredState, sealer: Sealer | null, cache: FolderCache, opts: { force?: boolean } = {}): Promise<void> {
@@ -146,13 +147,16 @@ export async function writeFolder(root: Dir, state: StoredState, sealer: Sealer 
     sealedBy: sealer?.id ?? null,
   };
   const manifest: Manifest = { ...unsealed, seal: sealer ? await sealer.sign(sealText(unsealed)) : null };
+  // The dated copy goes in before the manifest. If a save is cut short after this point, the
+  // manifest no longer matches the files, the app says so on the next open, and the copy it
+  // offers to restore is this latest state rather than the one before it.
+  await writeBackup(root, state, sealer);
+  if ((await root.read(README)) !== READ_ME) await root.write(README, READ_ME);
   const manifestText = serialize(manifest);
   await root.write(MANIFEST, manifestText);
-  if ((await root.read(README)) !== READ_ME) await root.write(README, READ_ME);
 
   cache.files = files;
   cache.manifest = manifestText;
-  await writeBackup(root, state, sealer);
 }
 
 function parseManifest(text: string | null): Manifest | null {

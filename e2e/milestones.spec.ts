@@ -150,7 +150,7 @@ test('the user guide opens in the app, lists its limitations, and returns to the
   await expect(page.getByRole('heading', { level: 1, name: 'Release Control Tower: user guide' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Guide contents' }).getByRole('link', { name: 'Limitations' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Limitations' })).toBeInViewport();
-  await expect(page.getByText('Spare time counts every hour of the day and night.')).toBeVisible();
+  await expect(page.getByText('Working time knows nothing about public holidays or leave.')).toBeVisible();
   await page.screenshot({ path: 'qa-output/user-guide.png' });
   await page.getByRole('button', { name: 'Back to calendar' }).click();
   await expect(page.getByRole('complementary', { name: 'Conflict panel' })).toBeVisible();
