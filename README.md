@@ -36,6 +36,7 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | Printable weekly CAB agenda for a Minimum Viable CAB | CAB agenda |
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
 | Add and delete releases on screen; set up teams, products, maintenance windows, blackouts, freezes, and bookings; back up and restore everything | New release, Set up |
+| Keep live data in a local folder (no server): sub-folders by kind, daily backups, and fingerprints plus a seal so changes made outside the app are caught ([details](docs/FOLDER-STORAGE.md)) | Set up → Your data |
 | DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, with a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
@@ -132,14 +133,14 @@ Every change, whether from the UI today or a webhook in Phase 2, goes through th
 src/
   domain/        types, time handling (half-open ranges, IANA time zones, DST)
   engine/        five rules, ripple effect, slot finder, milestones + critical path, evaluate + diff  (pure, unit-tested)
-  data/          DataSource interface, LocalDataSource, seed generator, CSV/JSON import
+  data/          DataSource interface, LocalDataSource, folder storage (fingerprints, seal, backups), seed generator, CSV/JSON import
   export/        .ics feed, CAB agenda model
   dora/          the four DORA metrics and the report built from completed releases (pure, unit-tested); demo history
   state/         store: committed data, what-if draft, undo history
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
   components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide
 e2e/             Playwright: acceptance flows, layout QA at 14 widths, axe checks
-docs/            user guide, Phase 2 design, release checklist, rollback runbook, go/no-go
+docs/            user guide, folder storage, Phase 2 design, release checklist, rollback runbook, go/no-go
 ```
 
 FullCalendar's resource-timeline is a premium plugin whose free licences are GPL or non-commercial only, so the swimlane timeline is built in-house.
@@ -181,7 +182,7 @@ npm run dev          # http://localhost:5173/release-control-tower/
 
 Teams, products, environments, configuration items, and milestones named in the file are created if they do not exist. A JSON file can be an array of row objects (same columns) or a full dataset, as in the JSON template.
 
-Your schedule stays in your browser (`localStorage`); it is never uploaded. The page itself loads its fonts from Google Fonts.
+Your schedule stays on your computer, in your browser (`localStorage`) or in a folder you choose ([how](docs/FOLDER-STORAGE.md)); it is never uploaded. The page itself loads its fonts from Google Fonts.
 
 ## Phase 2
 

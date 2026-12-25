@@ -1,16 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { LocalDataSource } from './data/LocalDataSource';
 import './index.css';
-import { StoreProvider } from './state/store';
-
-const source = new LocalDataSource();
+import { StorageRoot } from './state/StorageRoot';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider source={source}>
+    <StorageRoot>
       <App />
-    </StoreProvider>
+    </StorageRoot>
   </StrictMode>,
 );
