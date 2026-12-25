@@ -30,7 +30,7 @@ A web page cannot lock a file on your disk, so it cannot *stop* someone opening 
 
 If a check fails, the app shows **This folder was changed outside the app**, lists the files, and loads nothing. You choose:
 
-- **Restore the backup** – put back the newest daily copy that is itself intact.
+- **Restore the backup** – put back the newest daily copy in the folder's own `backups` that is itself intact. No terminal needed.
 - **Accept the changed files** – load them as they are now. They go through the same checks as an imported file, so broken records are dropped and reported. Then they are sealed again.
 - **Use browser storage instead** – leave the folder alone.
 
@@ -64,25 +64,47 @@ chmod 700 ~/release-control-tower-data
 
 ### 2. Keep a copy that your own account cannot change
 
-A copy owned by `root` cannot be edited or deleted without `sudo`, so a slip of the hand, or a program running as you, cannot touch it. This script takes a dated copy each day:
+A copy owned by `root` (the administrator account) cannot be edited or deleted without `sudo`, so a slip of the hand, or a program running as you, cannot touch it. The repository has a script that takes one dated copy a day, and one that puts a copy back.
+
+Install, from the repository folder:
 
 ```bash
-sudo tee /etc/cron.daily/release-control-tower-backup >/dev/null <<'EOF'
-#!/bin/sh
-# Daily root-owned copy of the Release Control Tower data folder.
-SRC="/home/YOUR_USER/release-control-tower-data"
-DEST="/var/backups/release-control-tower"
-[ -d "$SRC" ] || exit 0
-mkdir -p "$DEST"
-tar -czf "$DEST/$(date +%F).tar.gz" -C "$SRC" .
-chmod 600 "$DEST"/*.tar.gz
-# Keep 60 days.
-find "$DEST" -name '*.tar.gz' -mtime +60 -delete
-EOF
-sudo chmod 755 /etc/cron.daily/release-control-tower-backup
+sudo mkdir -p /etc/release-control-tower
+sudo cp scripts/linux/backup.conf.example /etc/release-control-tower/backup.conf
+sudo cp scripts/linux/rct-backup  /etc/cron.daily/release-control-tower-backup
+sudo cp scripts/linux/rct-restore /usr/local/sbin/rct-restore
+sudo chmod 755 /etc/cron.daily/release-control-tower-backup /usr/local/sbin/rct-restore
+sudo nano /etc/release-control-tower/backup.conf     # set RCT_DATA_DIR to your folder
 ```
 
-Replace `YOUR_USER`. To restore, unpack one of the archives into the data folder and choose **Trust this folder** or **Accept the changed files** when the app asks.
+Linux Mint runs everything in `/etc/cron.daily` once a day; if the computer was off at that time, it runs soon after the next start. To take a copy right now and check it works:
+
+```bash
+sudo /etc/cron.daily/release-control-tower-backup && sudo rct-restore
+```
+
+**Settings**, in `/etc/release-control-tower/backup.conf`. Change a value, save, and the next run uses it.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `RCT_DATA_DIR` | (none) | The folder the app saves into. |
+| `RCT_BACKUP_DIR` | `/var/backups/release-control-tower` | Where the copies go. |
+| `RCT_KEEP_DAYS` | `30` | Copies older than this many days are deleted. |
+| `RCT_KEEP_MIN` | `2` | The newest this-many copies are always kept, however old. |
+
+Old copies are deleted each time the script runs, straight after it makes that day's copy. `RCT_KEEP_MIN` is what protects you after the computer has been off for a long time: without it, the first run back would delete every old copy.
+
+**Restoring.** Close the app's browser tab first.
+
+```bash
+sudo rct-restore              # list the copies, newest first
+sudo rct-restore latest       # put back the newest
+sudo rct-restore 2026-12-24   # put back that day's
+```
+
+What is in the data folder at that moment is not thrown away. It is moved to a folder beside it named `…before-restore-<time>`, so a restore can be undone. Then open the app: a restored copy is a complete, sealed folder exactly as the app saved it, so it loads with no warning. If the app was left open during the restore, it shows the red "Not saved" bar; choose **Load what is in the folder**.
+
+If the damage happened *before* that day's copy was taken, the newest copy contains the damage too. Restore the day before.
 
 ### 3. Record every change to the folder
 

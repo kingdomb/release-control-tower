@@ -43,6 +43,8 @@ schedule from an empty start, an in-app user guide, and a larger demo.
   loaded; the app names them and offers to restore the last intact backup. A save is held back if
   another window changed the folder first. See `docs/FOLDER-STORAGE.md`, which also covers
   locking the folder down on Linux.
+- **Linux backup scripts** (`scripts/linux/`): a daily root-owned copy of the data folder with
+  retention set in a settings file (30 days, newest 2 always kept), and a restore command.
 - **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of
   limitations. The same file opens inside the app from the header.
 - Demo data: 80 releases (was 60), three milestones (one tight, one on track, one late), and an
