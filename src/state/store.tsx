@@ -61,6 +61,8 @@ export function StoreProvider({ source, children, timeZone }: { source: DataSour
     source.load().then((stored) => {
       if (cancelled) return;
       if (stored) dispatch({ type: 'hydrate', dataset: stored.dataset, isDemo: stored.isDemo });
+      // A first visit shows the demo. A build made for live use (VITE_START_EMPTY=1) starts empty instead.
+      else if (import.meta.env.VITE_START_EMPTY) dispatch({ type: 'hydrate', dataset: emptyDataset(), isDemo: false });
       else dispatch({ type: 'hydrate', dataset: generateSeed(), isDemo: true });
     });
     return () => {
