@@ -46,8 +46,9 @@ mkdir -p "$DATA"
 if [ -n "$(ls -A "$DATA")" ]; then
   ASIDE="$DATA.before-restore-$(date +%Y%m%d-%H%M%S)"
   mkdir "$ASIDE"
-  # Everything in the folder, hidden files included.
-  find "$DATA" -mindepth 1 -maxdepth 1 -exec mv -t "$ASIDE" {} +
+  # Everything in the folder, hidden files included, except a .git folder: if the data is also
+  # kept on GitHub, that link stays in place and the restore shows up there as a normal change.
+  find "$DATA" -mindepth 1 -maxdepth 1 ! -name .git -exec mv -t "$ASIDE" {} +
   chown "$OWNER" "$ASIDE"
   chmod "$MODE" "$ASIDE"
   echo "Moved the current contents aside to: $ASIDE"

@@ -28,7 +28,8 @@ mkdir -p "$DEST"
 chmod 700 "$DEST"
 TODAY="$(date +%F)"
 # Written under a temporary name and renamed, so a copy is never left half-made.
-tar -czf "$DEST/.$TODAY.tmp" -C "$DATA" .
+# A .git folder (if the data is also kept on GitHub) is left out: it has its own history.
+tar -czf "$DEST/.$TODAY.tmp" --exclude=./.git -C "$DATA" .
 mv -f "$DEST/.$TODAY.tmp" "$DEST/$TODAY.tar.gz"
 chmod 600 "$DEST/$TODAY.tar.gz"
 

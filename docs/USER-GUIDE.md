@@ -256,7 +256,7 @@ Releases to Dev or Staging/UAT never count, and neither does a release that is s
 
 ### The baseline
 
-A baseline is what your figures are compared with. Open **Baseline settings** on the DORA page:
+A baseline is what your figures are compared with. Select **Baseline settings** on the DORA page to open it (it is folded away once a baseline exists):
 
 - **Tracking began on:** deployments from this date are "tracked". Leave it blank to track everything you record.
 - **The four figures:** type what they were before you began, if you know them. Fill in all four or none.
@@ -268,7 +268,7 @@ If you leave the figures blank and you have deployments from before the tracking
 - **Four tiles.** Each shows the tracked figure, the baseline, and whether the change is better or worse and by how much.
 - **A bar graph,** one bar per week. Choose the metric with the buttons above it. Blue bars are tracked weeks; grey bars are baseline weeks when the baseline comes from history. The dashed line is the baseline. Hover a bar for its exact figure.
 - **Pie charts:** how deployments turned out. Succeeded, failed but restored within four hours, or failed and took longer.
-- **A table** of every weekly figure, under "Weekly figures as a table".
+- **A table** of every weekly figure. It is folded away at the bottom of the page: select **Weekly figures as a table** (or its **Show** button) to open it.
 
 In the demo, the deployment history is invented: 12 baseline weeks and 12 tracked weeks. Going live removes it.
 
