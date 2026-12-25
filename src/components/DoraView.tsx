@@ -304,7 +304,7 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
 
         {report.weeks.length > 0 && (
           <details className="mt-8">
-            <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-cond text-xl font-semibold">Weekly figures as a table</summary>
+            <summary className="disclosure flex min-h-[44px] cursor-pointer items-center border-b border-rule font-cond text-xl font-semibold">Weekly figures as a table</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[44rem] border-collapse text-left text-sm tabular-nums">
                 <thead>
@@ -377,7 +377,7 @@ function BaselineSettings({ ds, hasHistory, onCommit }: { ds: Dataset; hasHistor
 
   return (
     <details className="no-print mt-6 rounded border border-rule" open={!ds.dora.baseline && !hasHistory}>
-      <summary className="flex min-h-[44px] cursor-pointer items-center px-3 font-cond text-lg font-semibold">Baseline settings</summary>
+      <summary className="disclosure flex min-h-[44px] cursor-pointer items-center px-3 font-cond text-lg font-semibold">Baseline settings</summary>
       <form
         className="border-t border-rule p-3 text-sm"
         onSubmit={(e) => {

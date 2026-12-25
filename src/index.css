@@ -346,3 +346,39 @@ body {
 .fc .fc-list-event-time {
   white-space: nowrap;
 }
+
+/* Sections that open and close. The browser's own arrow disappears when the heading is laid out
+   as a flex row, so draw one, and say in words what selecting it does. */
+details > summary.disclosure {
+  list-style: none;
+  gap: 0.5rem;
+}
+details > summary.disclosure::-webkit-details-marker {
+  display: none;
+}
+details > summary.disclosure::before {
+  content: '▸';
+  display: inline-block;
+  width: 1em;
+  color: var(--approach);
+}
+details[open] > summary.disclosure::before {
+  content: '▾';
+}
+details > summary.disclosure::after {
+  content: 'Show';
+  margin-left: auto;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 2px 10px;
+  font-family: Barlow, system-ui, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--approach);
+}
+details[open] > summary.disclosure::after {
+  content: 'Hide';
+}
+details > summary.disclosure:hover::after {
+  background: var(--console);
+}
