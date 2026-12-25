@@ -18,7 +18,7 @@ const check = (ok, what) => {
 
 const setup = spawnSync(process.execPath, [join(here, 'setup.mjs'), '--yes', '--live', live, '--data', data, '--github', 'no'], { stdio: 'inherit' });
 check(setup.status === 0, 'setup finishes');
-for (const f of ['app/index.html', 'serve.mjs', 'sync-to-github.mjs', 'live.config.json', 'start.sh', 'start.cmd', 'update.sh', 'update.cmd', 'START-HERE.md', 'VERSION.txt']) {
+for (const f of ['app/index.html', 'serve.mjs', 'sync-to-github.mjs', 'live.config.json', 'start.sh', 'start.cmd', 'sync.sh', 'sync.cmd', 'node-path.txt', 'update.sh', 'update.cmd', 'START-HERE.md', 'VERSION.txt']) {
   check(existsSync(join(live, f)), `live folder has ${f}`);
 }
 check(existsSync(data), 'data folder is created');
@@ -26,6 +26,25 @@ check(JSON.parse(readFileSync(join(live, 'live.config.json'), 'utf8')).dataDir =
 const guide = readFileSync(join(live, 'START-HERE.md'), 'utf8');
 check(guide.includes(data) && guide.includes(process.platform === 'win32' ? 'start.cmd' : 'start.sh'), 'instructions name the data folder and the right start command');
 check(guide.includes('gh auth login'), 'instructions explain the GitHub sign-in');
+check(guide.includes('check Node.js') && guide.includes('node --version'), 'instructions explain what to do when Node.js is missing');
+
+// The start command must explain itself when Node.js cannot be found, not fail with a bare shell error.
+if (process.platform !== 'win32') {
+  const bare = join(tmp, 'no-node');
+  const { cpSync, writeFileSync } = await import('node:fs');
+  cpSync(live, bare, { recursive: true });
+  writeFileSync(join(bare, 'node-path.txt'), '/nowhere/node\n');
+  const env = { PATH: '/usr/bin:/bin', HOME: join(tmp, 'empty-home') };
+  const lost = spawnSync('/bin/sh', [join(bare, 'start.sh'), '--no-open'], { encoding: 'utf8', env });
+  // Only meaningful where /usr/bin has no node of its own.
+  if (spawnSync('/bin/sh', ['-c', 'command -v node'], { env }).status !== 0) {
+    check(lost.status === 1 && lost.stdout.includes('PROBLEM') && lost.stdout.includes('node --version'), 'start.sh explains a missing Node.js');
+    const sync = spawnSync('/bin/sh', [join(bare, 'sync.sh')], { encoding: 'utf8', env });
+    const note = existsSync(join(data, '.sync-status.json')) ? JSON.parse(readFileSync(join(data, '.sync-status.json'), 'utf8')) : null;
+    check(sync.status === 1 && note?.ok === false && note.message.includes('Node.js was not found'), 'sync.sh leaves a warning for the app when Node.js is missing');
+    rmSync(join(data, '.sync-status.json'), { force: true });
+  }
+}
 
 const server = spawn(process.execPath, [join(live, 'serve.mjs'), '--no-open'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
 try {
@@ -47,7 +66,8 @@ try {
   const escape = await fetch(`${base}/..%2F..%2Flive.config.json`);
   check(escape.status === 403 || !(await escape.text()).includes('dataDir'), 'files outside the app folder are not served');
 
-  const sync = spawnSync(process.execPath, [join(live, 'sync-to-github.mjs')], { encoding: 'utf8' });
+  const syncRun = spawnSync(process.execPath, [join(live, 'sync-to-github.mjs')], { encoding: 'utf8' });
+  const sync = syncRun;
   check(sync.status === 1 && sync.stdout.includes('not set up for GitHub'), 'sync explains itself when GitHub was not chosen');
 } finally {
   server.kill();

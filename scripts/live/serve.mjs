@@ -13,6 +13,11 @@ import { createServer, get } from 'node:http';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (Number(process.versions.node.split('.')[0]) < 18) {
+  console.error(`\nPROBLEM: Node.js ${process.versions.node} is too old to run the app. Install Node.js 20.19 or later from https://nodejs.org, open a new terminal, and start again.\n`);
+  process.exit(1);
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, 'app');
 const port = Number(process.env.PORT || 4180);

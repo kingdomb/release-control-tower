@@ -4,6 +4,23 @@ The hosted site opens on a demo. For real use you set up a **live copy**: the ap
 
 One command sets it up. It asks three questions: where the app should go, where your data should go, and whether you also want a private copy of your data on GitHub.
 
+## Node.js: the one thing that stops everything if it is wrong
+
+This project needs **Node.js 20.19 or later**. Check before you begin:
+
+```
+node --version
+```
+
+It should print `v20.19` or higher. If it prints a lower number, an error, or nothing, fix that first (the table below has the install commands), then close the terminal and open a new one.
+
+You will not be left guessing if Node.js is the problem:
+
+- **Every project command checks first** (`npm run dev`, `build`, `test`, `live:setup`). With an old Node.js it stops at once with a box that begins **PROBLEM**, says which version you have and where it is, and lists the commands to fix it.
+- **The start command checks too.** If Node.js has been removed, `start.sh` or `start.cmd` prints the same kind of box instead of a bare "command not found".
+- **The background copy to GitHub reports into the app.** If it cannot run because Node.js is gone, or fails for any other reason, or has not run for three days, a yellow bar appears at the top of the app saying so and why.
+- **Updating Node.js does not break things.** The start and sync commands look for Node.js each time they run. After an update, run `update.sh` or `update.cmd` once to record the new location.
+
 ## What you need first
 
 | | Linux (Mint, Ubuntu, Debian) | Windows 10 or 11 |
@@ -62,11 +79,7 @@ What the setup does when you are signed in:
 
 To send a copy at any moment, or see what the last one did:
 
-```
-node "<live folder>/sync-to-github.mjs"
-```
-
-and read `sync.log` in the live folder. "Sent to GitHub." means it worked.
+Run `sync.sh` (Linux, macOS) or `sync.cmd` (Windows) in the live folder, and read `sync.log` there. "Sent to GitHub." means it worked. If a run fails, the app shows a yellow bar with the reason the next time you look at it.
 
 ### Moving to a new computer
 
@@ -86,6 +99,20 @@ Your browser opens at http://localhost:4180/. Leave that window open while you u
 The first time, connect the app to your data folder: **Set up → Your data → Keep my data in a folder…**, and choose the data folder. After each browser restart the app asks to **Allow access to the folder** again; that is the browser's rule, not a fault.
 
 A small program (`serve.mjs`) shows the app in your browser. It is needed because browsers will not run this kind of app from a file on disk. It only answers to your own computer, and it stores nothing: the browser writes your data straight into your folder.
+
+## If something is wrong
+
+| What you see | Cause | What to do |
+| --- | --- | --- |
+| A box beginning **PROBLEM: Node.js … is too old** | Node.js is older than 20.19. | Install the current LTS (commands are in the box), open a new terminal, run the command again. |
+| A box beginning **PROBLEM: the app cannot start because Node.js was not found** | Node.js was removed, or this is a new terminal that cannot see it. | Install Node.js, open a new terminal, run `update` in the live folder, then `start`. |
+| `npm` or `node` "is not recognized" / "command not found" | Node.js is not installed, or the terminal was open while it was being installed. | Install it, then close and reopen the terminal. |
+| A box beginning **PROBLEM: the setup stopped** | The reason is printed under it. | Fix that one thing and run the same command again. Setup can be run as often as you like. |
+| Yellow bar in the app: **The copy to GitHub is not working** | The scheduled copy failed. The bar gives the reason. | Follow the reason. `sync.log` in the live folder has every run. Your data on this computer is not affected. |
+| `gh: command not found`, or "not signed in" during setup | The GitHub tool is missing or not signed in. | Setup skips the GitHub step and prints what to install and run. Do that, then run setup again. |
+| Browser shows "This site can't be reached" at localhost:4180 | The start window was closed. | Start it again. |
+| "Already running" | It is. | Just open http://localhost:4180/. |
+| **Reconnect to "…"** in the app | Normal after a browser restart. | Select **Allow access to the folder**. |
 
 ## Update it
 

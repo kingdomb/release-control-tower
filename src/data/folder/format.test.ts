@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION, type StoredState } from '../DataSource';
 import { generateSeed } from '../seed/generate';
 import { FolderDataSource, type SaveStatus } from './FolderDataSource';
-import { BACKUPS, emptyCache, FILES, FolderConflict, latestBackup, MANIFEST, memoryDir, readFolder, readFolderUnchecked, README, writeFolder, type Manifest, type Sealer } from './format';
+import { BACKUPS, emptyCache, FILES, FolderConflict, latestBackup, MANIFEST, memoryDir, readFolder, readFolderUnchecked, README, readSyncStatus, SYNC_STATUS, syncWarning, writeFolder, type Manifest, type Sealer } from './format';
 
 /** Stands in for the browser's key: a different `secret` is a different browser. */
 const sealer = (id: string, secret: string): Sealer => ({ id, sign: async (text) => `${secret}:${text.length}:${[...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)}` });
@@ -174,5 +174,46 @@ describe('saving to a folder', () => {
     await source.overwrite();
     expect(seen.at(-1)).toEqual({ kind: 'saved', at: next.savedAt });
     expect(await readFolder(root, mine, emptyCache())).toMatchObject({ ok: true, state: { savedAt: next.savedAt, dataset: { teams: [] } } });
+  });
+});
+
+describe('copy to GitHub: the note the sync leaves', () => {
+  const NOW = Date.parse('2026-12-25T12:00:00Z');
+  const withNote = async (note: unknown) => {
+    const root = await saved();
+    root.files.set(SYNC_STATUS, typeof note === 'string' ? note : JSON.stringify(note));
+    return root;
+  };
+
+  it('is absent when the folder is not copied to GitHub, and never upsets the fingerprint check', async () => {
+    expect(await readSyncStatus(await saved())).toBeNull();
+    expect(syncWarning(null, NOW)).toBeNull();
+    const root = await withNote({ ok: true, at: '2026-12-25T11:00:00Z', message: 'Sent to GitHub.' });
+    expect((await readFolder(root, mine, emptyCache())).ok).toBe(true);
+  });
+
+  it('says nothing after a recent success', async () => {
+    const status = await readSyncStatus(await withNote({ ok: true, at: '2026-12-25T11:00:00Z', message: 'Sent to GitHub.' }));
+    expect(status).toEqual({ ok: true, at: Date.parse('2026-12-25T11:00:00Z'), message: 'Sent to GitHub.' });
+    expect(syncWarning(status, NOW)).toBeNull();
+  });
+
+  it('passes on the reason for a failure, such as Node.js going missing', async () => {
+    const status = await readSyncStatus(await withNote({ ok: false, at: '2026-12-25T11:00:00Z', message: 'Node.js was not found on this computer.' }));
+    expect(syncWarning(status, NOW)).toBe('Node.js was not found on this computer.');
+  });
+
+  it('warns when the copy has not run for three days, even if its last run worked', async () => {
+    const status = await readSyncStatus(await withNote({ ok: true, at: '2026-12-20T11:00:00Z', message: 'Sent to GitHub.' }));
+    expect(syncWarning(status, NOW)).toBe('The copy to GitHub has not run for 5 days. The computer may have been off, or the scheduled job may have stopped.');
+  });
+
+  it('ignores a note that is not what the sync writes', async () => {
+    expect(await readSyncStatus(await withNote('not json'))).toBeNull();
+    expect(await readSyncStatus(await withNote({ at: 'x' }))).toBeNull();
+    // A date it cannot read is not treated as "long ago".
+    const odd = await readSyncStatus(await withNote({ ok: true, at: '25/12/2026', message: '' }));
+    expect(odd).toEqual({ ok: true, at: null, message: '' });
+    expect(syncWarning(odd, NOW)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { DataSource, StoredState } from '../data/DataSource';
 import { browserSealer, folderStorageSupported, forgetFolder, handleDir, hasAccess, pickFolder, rememberedFolder, rememberFolder } from '../data/folder/browser';
 import { FolderDataSource, type SaveStatus } from '../data/folder/FolderDataSource';
-import { emptyCache, latestBackup, readFolder, readFolderUnchecked, writeFolder, type BackupInfo, type Dir, type FolderCache, type FolderProblem, type Sealer } from '../data/folder/format';
+import { emptyCache, latestBackup, readFolder, readFolderUnchecked, readSyncStatus, syncWarning, writeFolder, type BackupInfo, type Dir, type FolderCache, type FolderProblem, type Sealer, type SyncStatus } from '../data/folder/format';
 import { LocalDataSource } from '../data/LocalDataSource';
 import { formatShort } from '../domain/time';
 import { StorageContext, type Storage } from './storageContext';
@@ -28,6 +28,7 @@ export function StorageRoot({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<Mode>({ kind: 'starting' });
   const [status, setStatus] = useState<SaveStatus | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sync, setSync] = useState<SyncStatus | null>(null);
   // Bumped to remount the store whenever the data underneath it is swapped.
   const [epoch, setEpoch] = useState(0);
   const sealer = useRef<Sealer | null>(null);
@@ -82,6 +83,25 @@ export function StorageRoot({ children }: { children: ReactNode }) {
     };
   }, [open, enterBrowser]);
 
+  // The copy to GitHub is a separate scheduled job. Look at the note it leaves whenever the folder
+  // is opened and whenever the window is returned to, so a failure there is seen here.
+  const folderRoot = mode.kind === 'folder' ? mode.source.root : null;
+  useEffect(() => {
+    if (!folderRoot) return setSync(null);
+    let cancelled = false;
+    const check = () =>
+      void readSyncStatus(folderRoot)
+        .then((s) => !cancelled && setSync(s))
+        .catch(() => {});
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', check);
+    };
+  }, [folderRoot]);
+  const syncProblem = syncWarning(sync, Date.now());
+
   const leaveFolder = useCallback(async () => {
     await forgetFolder();
     enterBrowser();
@@ -92,6 +112,7 @@ export function StorageRoot({ children }: { children: ReactNode }) {
       supported: folderStorageSupported(),
       folderName: mode.kind === 'folder' ? mode.name : null,
       status,
+      sync,
       connect: async (current) => {
         const handle = await pickFolder();
         if (!handle || !(await hasAccess(handle, true))) return;
@@ -107,7 +128,7 @@ export function StorageRoot({ children }: { children: ReactNode }) {
         await leaveFolder();
       },
     }),
-    [mode, status, open, local, leaveFolder],
+    [mode, status, sync, open, local, leaveFolder],
   );
 
   if (mode.kind === 'starting') return <p className="p-6 text-sm text-ink-soft">Opening your data…</p>;
@@ -260,6 +281,20 @@ export function StorageRoot({ children }: { children: ReactNode }) {
             <button type="button" className="btn btn-danger" onClick={() => void mode.source.overwrite()}>
               Keep mine and overwrite the folder
             </button>
+          </div>
+        </div>
+      )}
+      {mode.kind === 'folder' && syncProblem && (
+        <div role="alert" className="no-print border-b border-amber/60 bg-amber-tint" data-sync-warning>
+          <div className="mx-auto max-w-[1600px] px-4 py-2 text-sm">
+            <p>
+              <strong>The copy to GitHub is not working.</strong> {syncProblem}
+            </p>
+            <p className="mt-1 text-ink-soft">
+              Your data here is safe and still being saved to “{mode.name}”. Only the off-computer copy is affected. To fix it, open
+              START-HERE.md in the live app folder and see “If it will not start: check Node.js” and “The GitHub copy”; the details of each run
+              are in sync.log there.
+            </p>
           </div>
         </div>
       )}

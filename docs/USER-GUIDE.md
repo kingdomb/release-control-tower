@@ -154,6 +154,7 @@ Good to know:
 - If you choose a folder the app has already used, that folder's schedule is loaded. What was in the browser is left untouched.
 - **Stop using this folder** moves your data back into the browser and leaves the folder as it is.
 - If two windows save to the same folder, the second is held back and asks you which version to keep.
+- If you also keep a copy on GitHub and that copy stops working, a yellow bar at the top of the app says so and why. Your data on the computer is not affected.
 
 The repository file `docs/FOLDER-STORAGE.md` has the full details, including how to lock the folder down on Linux.
 

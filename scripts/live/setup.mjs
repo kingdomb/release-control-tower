@@ -87,17 +87,90 @@ function launchers(live, data) {
   copyFileSync(join(here, 'sync-to-github.mjs'), join(live, 'sync-to-github.mjs'));
   write(join(live, 'live.config.json'), `${JSON.stringify({ dataDir: data, sourceDir: source, port: PORT }, null, 2)}\n`);
 
-  // Both kinds of launcher are written, so the folder can be read on either system.
-  write(join(live, 'start.sh'), `#!/bin/sh\n# Start the live Release Control Tower and open it in the browser.\ncd "$(dirname "$0")" && exec node serve.mjs "$@"\n`, true);
-  write(join(live, 'start.cmd'), `@echo off\r\nrem Start the live Release Control Tower and open it in the browser.\r\ncd /d "%~dp0"\r\nnode serve.mjs %*\r\nif errorlevel 1 pause\r\n`);
+  // Where Node is right now. The launchers try this first, then look for Node themselves,
+  // so they keep working after Node is updated or moved.
+  write(join(live, 'node-path.txt'), `${node}\n`);
+
+  // ---- Linux and macOS ----
+  // Shared by start.sh and sync.sh: find a Node to run, or explain plainly that there is none.
+  const FIND_NODE = `HERE="$(cd "$(dirname "$0")" && pwd)"
+find_node() {
+  saved="$(cat "$HERE/node-path.txt" 2>/dev/null || true)"
+  if [ -n "$saved" ] && [ -x "$saved" ]; then echo "$saved"; return; fi
+  if command -v node >/dev/null 2>&1; then command -v node; return; fi
+  # nvm keeps Node here, and background jobs do not see nvm's settings.
+  ls -1d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -n 1
+}
+NODE="$(find_node)"
+`;
+  const NO_NODE = `Node.js was not found on this computer. Install Node.js 20.19 or later (https://nodejs.org, or: nvm install 22), open a new terminal, then run update.sh in ${live}`;
   write(
-    join(live, 'update.sh'),
-    `#!/bin/sh\n# Rebuild the live app from the source project. Your data is not touched.\nexec node "${join(source, 'scripts', 'live', 'setup.mjs')}" --update --live "$(cd "$(dirname "$0")" && pwd)"\n`,
+    join(live, 'start.sh'),
+    `#!/bin/sh
+# Start the live Release Control Tower and open it in the browser.
+${FIND_NODE}
+if [ -z "$NODE" ]; then
+  echo ""
+  echo "=================================================================="
+  echo "  PROBLEM: the app cannot start because Node.js was not found."
+  echo "=================================================================="
+  echo ""
+  echo "  How to fix it:"
+  echo "    1. Install Node.js 20.19 or later:  https://nodejs.org   (or: nvm install 22)"
+  echo "    2. Close this terminal and open a new one."
+  echo "    3. Check it worked:  node --version"
+  echo "    4. Run:  $HERE/update.sh"
+  echo "    5. Run:  $HERE/start.sh"
+  echo ""
+  exit 1
+fi
+cd "$HERE" && exec "$NODE" serve.mjs "$@"
+`,
     true,
   );
   write(
+    join(live, 'sync.sh'),
+    `#!/bin/sh
+# Runs the daily copy to GitHub. If Node.js has gone missing it says so where you will see it:
+# in sync.log, and in a note the app shows as a warning.
+${FIND_NODE}
+if [ -z "$NODE" ]; then
+  MSG="${NO_NODE}"
+  echo "$(date '+%F %T') FAILED: $MSG" >> "$HERE/sync.log"
+  printf '{"ok":false,"at":"%s","message":"%s"}\\n' "$(date -u +%FT%TZ)" "$MSG" > "${data}/.sync-status.json" 2>/dev/null || true
+  exit 1
+fi
+exec "$NODE" "$HERE/sync-to-github.mjs"
+`,
+    true,
+  );
+  write(
+    join(live, 'update.sh'),
+    `#!/bin/sh
+# Rebuild the live app from the source project. Your data is not touched.
+${FIND_NODE}
+if [ -z "$NODE" ]; then
+  echo "PROBLEM: Node.js was not found. Install Node.js 20.19 or later (https://nodejs.org), open a new terminal, and run this again."
+  exit 1
+fi
+exec "$NODE" "${join(source, 'scripts', 'live', 'setup.mjs')}" --update --live "$HERE"
+`,
+    true,
+  );
+
+  // ---- Windows ----
+  const WIN_FIND = `set "HERE=%~dp0"\r\nset "NODE="\r\nif exist "%HERE%node-path.txt" set /p NODE=<"%HERE%node-path.txt"\r\nif defined NODE if not exist "%NODE%" set "NODE="\r\nif not defined NODE for /f "delims=" %%i in ('where node 2^>nul') do if not defined NODE set "NODE=%%i"\r\n`;
+  write(
+    join(live, 'start.cmd'),
+    `@echo off\r\nrem Start the live Release Control Tower and open it in the browser.\r\n${WIN_FIND}if not defined NODE goto :nonode\r\ncd /d "%HERE%"\r\n"%NODE%" serve.mjs %*\r\nif errorlevel 1 pause\r\nexit /b\r\n:nonode\r\necho.\r\necho ==================================================================\r\necho   PROBLEM: the app cannot start because Node.js was not found.\r\necho ==================================================================\r\necho.\r\necho   How to fix it:\r\necho     1. Install Node.js:  winget install OpenJS.NodeJS.LTS   (or https://nodejs.org)\r\necho     2. Close this window and open a new one.\r\necho     3. Check it worked:  node --version\r\necho     4. Double-click update.cmd, then start.cmd, in this folder.\r\necho.\r\npause\r\nexit /b 1\r\n`,
+  );
+  write(
+    join(live, 'sync.cmd'),
+    `@echo off\r\nrem Runs the daily copy to GitHub. If Node.js has gone missing it says so in sync.log and in a note the app shows as a warning.\r\n${WIN_FIND}if defined NODE goto :run\r\necho %date% %time% FAILED: Node.js was not found. Install it (winget install OpenJS.NodeJS.LTS), then run update.cmd.>>"%HERE%sync.log"\r\nfor /f "delims=" %%t in ('powershell -NoProfile -Command "(Get-Date).ToUniversalTime().ToString('s')+'Z'"') do set "NOW=%%t"\r\n>"${data}\\.sync-status.json" echo {"ok":false,"at":"%NOW%","message":"Node.js was not found on this computer. Install Node.js 20.19 or later (winget install OpenJS.NodeJS.LTS), open a new window, then run update.cmd in the live folder."}\r\nexit /b 1\r\n:run\r\n"%NODE%" "%HERE%sync-to-github.mjs"\r\n`,
+  );
+  write(
     join(live, 'update.cmd'),
-    `@echo off\r\nrem Rebuild the live app from the source project. Your data is not touched.\r\nnode "${join(source, 'scripts', 'live', 'setup.mjs')}" --update --live "%~dp0."\r\npause\r\n`,
+    `@echo off\r\nrem Rebuild the live app from the source project. Your data is not touched.\r\n${WIN_FIND}if not defined NODE (\r\n  echo PROBLEM: Node.js was not found. Install it with: winget install OpenJS.NodeJS.LTS  then open a new window and run this again.\r\n  pause\r\n  exit /b 1\r\n)\r\n"%NODE%" "${join(source, 'scripts', 'live', 'setup.mjs')}" --update --live "%HERE%."\r\npause\r\n`,
   );
   if (process.platform === 'linux') {
     write(
@@ -108,6 +181,7 @@ function launchers(live, data) {
 }
 
 // ---------- 3. GitHub copy ----------
+const IGNORE_STATUS = '# A note the sync leaves for the app about how its last run went.\n.sync-status.json\n';
 const GH_HELP = () => {
   say('To keep a copy on GitHub you need two free tools and a one-time sign-in:');
   say(WIN ? '  1. Install them:   winget install --id Git.Git -e   and   winget install --id GitHub.cli -e' : '  1. Install them:   sudo apt install git gh     (macOS: brew install git gh)');
@@ -138,6 +212,9 @@ async function github(live, data) {
   const hasRemote = isRepo && out('git', ['remote', 'get-url', 'origin'], data) !== null;
   if (hasRemote) {
     say(`Already linked to ${out('git', ['remote', 'get-url', 'origin'], data)}`);
+    const ignore = join(data, '.gitignore');
+    const current = existsSync(ignore) ? readFileSync(ignore, 'utf8') : '';
+    if (!current.includes('.sync-status.json')) write(ignore, `${current.trimEnd()}\n${IGNORE_STATUS}`);
   } else {
     const name = option('repo') ?? (await ask('Name for the private repository', basename(data)));
     const full = `${owner}/${name}`;
@@ -156,7 +233,7 @@ async function github(live, data) {
       return 'skipped: repository name already in use';
     } else {
       if (!isRepo) out('git', ['init', '-q', '-b', 'main'], data);
-      write(join(data, '.gitignore'), "# The app's own dated copies: git history already keeps every day's version.\nbackups/\n# Temporary files the browser writes while saving.\n*.crswap\n");
+      write(join(data, '.gitignore'), `# The app's own dated copies: git history already keeps every day's version.\nbackups/\n# Temporary files the browser writes while saving.\n*.crswap\n${IGNORE_STATUS}`);
       if (!existsSync(join(data, 'README.md'))) {
         write(
           join(data, 'README.md'),
@@ -178,11 +255,12 @@ async function github(live, data) {
 
 /** Run the sync once a day, and soon after start-up if the computer was off. */
 function schedule(live) {
-  const script = join(live, 'sync-to-github.mjs');
+  // The wrappers find Node at run time, so the schedule survives a Node update.
+  const script = join(live, WIN ? 'sync.cmd' : 'sync.sh');
   if (WIN) {
     const task = 'Release Control Tower data sync';
     // Daily at noon. "Run as soon as possible after a missed start" is set below.
-    const made = run('schtasks', ['/Create', '/F', '/SC', 'DAILY', '/ST', '12:00', '/TN', task, '/TR', `"${node}" "${script}"`]);
+    const made = run('schtasks', ['/Create', '/F', '/SC', 'DAILY', '/ST', '12:00', '/TN', task, '/TR', `"${script}"`]);
     if (!made) return 'linked, but the daily schedule could not be created (run sync-to-github yourself, or add it in Task Scheduler)';
     // schtasks cannot set "start when available"; PowerShell can. If this fails the task still runs daily at noon.
     run('powershell', ['-NoProfile', '-Command', `$t = Get-ScheduledTask -TaskName '${task}'; $t.Settings.StartWhenAvailable = $true; Set-ScheduledTask -InputObject $t | Out-Null`]);
@@ -192,7 +270,7 @@ function schedule(live) {
   if (process.platform === 'linux' && out('systemctl', ['--user', 'show-environment']) !== null) {
     const dir = join(homedir(), '.config', 'systemd', 'user');
     mkdirSync(dir, { recursive: true });
-    write(join(dir, 'release-control-sync.service'), `[Unit]\nDescription=Send Release Control Tower data to its private GitHub repository\n\n[Service]\nType=oneshot\nExecStart="${node}" "${script}"\n`);
+    write(join(dir, 'release-control-sync.service'), `[Unit]\nDescription=Send Release Control Tower data to its private GitHub repository\n\n[Service]\nType=oneshot\nExecStart="${script}"\n`);
     write(
       join(dir, 'release-control-sync.timer'),
       '[Unit]\nDescription=Daily copy of Release Control Tower data to GitHub\n\n[Timer]\nOnCalendar=daily\n# If the computer was off at the time, run soon after the next login instead.\nPersistent=true\nRandomizedDelaySec=10min\n\n[Install]\nWantedBy=timers.target\n',
@@ -203,7 +281,7 @@ function schedule(live) {
     return 'on (systemd timer)';
   }
   say('No scheduler was set up on this system. To send a copy, run:');
-  say(`  "${node}" "${script}"`);
+  say(`  "${script}"`);
   say('Add that line to cron or launchd to make it daily.');
   return 'linked; run sync-to-github yourself';
 }
@@ -212,7 +290,7 @@ function schedule(live) {
 function instructions(live, data, githubState) {
   const start = WIN ? join(live, 'start.cmd') : join(live, 'start.sh');
   const update = WIN ? join(live, 'update.cmd') : join(live, 'update.sh');
-  const sync = `node "${join(live, 'sync-to-github.mjs')}"`;
+  const sync = `"${join(live, WIN ? 'sync.cmd' : 'sync.sh')}"`;
   const onGithub = githubState.startsWith('on') || githubState.startsWith('linked');
   const remote = onGithub ? out('git', ['remote', 'get-url', 'origin'], data) : null;
   const how = WIN ? `Double-click **start.cmd** in this folder, or run it in a terminal:\n\n\`\`\`\n"${start}"\n\`\`\`` : `Run this in a terminal:\n\n\`\`\`bash\n${start}\n\`\`\``;
@@ -252,6 +330,7 @@ The data folder is also a private repository: ${remote}
 - **When it runs:** once a day by itself, or soon after the computer is next on.
 - **Run it now:** \`${sync}\`
 - **See what it did:** open \`sync.log\` in this folder. "Sent to GitHub." means it worked.
+- **If it fails, the app tells you.** A yellow bar appears at the top of the app saying the copy to GitHub is failing, with the reason. The same happens if it has not run for three days.
 - **No internet:** the changes are still recorded here and are sent the next time it runs.
 - **What is sent:** everything in the data folder except its \`backups\` folder.
 
@@ -288,6 +367,18 @@ Your browser opens at http://localhost:${PORT}/. That is all. The rest of this p
 Leave the start window open while you use the app. To stop, press **Ctrl+C** in it${WIN ? ' or close it' : ''}. Your data is already saved; stopping loses nothing.
 
 Use **Chrome** or **Edge**. Firefox and Safari cannot save to a folder.
+
+## If it will not start: check Node.js
+
+The app is shown in your browser by a small program that needs **Node.js 20.19 or later**. If Node.js is missing or was removed, the start command stops and prints a box that begins **PROBLEM** and lists what to do. In short:
+
+1. Check what you have: \`node --version\`. It should print \`v20.19\` or higher.
+2. If it prints nothing, an error, or a lower number, install the current LTS from https://nodejs.org${WIN ? ' (or run `winget install OpenJS.NodeJS.LTS`)' : ' (or run `nvm install 22 && nvm alias default 22`)'}.
+3. Close the terminal and open a new one.
+4. Run ${WIN ? '**update.cmd**' : '\`update.sh\`'} in this folder. It records where Node.js now is.
+5. Start the app again.
+
+This copy was set up with Node.js ${process.versions.node} at \`${node}\`. The start and sync commands try that first and then look for any other Node.js on the computer, so a routine update does not break them.
 
 ## First time only: point it at your data folder
 
@@ -353,7 +444,9 @@ Then reload the browser tab. Your data is not touched. \`VERSION.txt\` says whic
 | \`start.sh\`, \`start.cmd\` | Start the app (Linux/macOS, Windows). |
 | \`update.sh\`, \`update.cmd\` | Rebuild the app from the source project. |
 | \`serve.mjs\` | The small program that shows the app in your browser. |
-| \`sync-to-github.mjs\`, \`sync.log\` | Send the data folder's changes to GitHub, and what each run did. |
+| \`sync.sh\`, \`sync.cmd\` | Send the data folder's changes to GitHub now. The daily schedule runs these. |
+| \`sync-to-github.mjs\`, \`sync.log\` | The program those run, and what each run did. |
+| \`node-path.txt\` | Where Node.js was when this was set up or last updated. |
 | \`live.config.json\` | Where your data folder is. |
 | \`VERSION.txt\` | Which version of the app is installed here. |
 | \`app/\` | The app itself. Do not edit. |
@@ -363,15 +456,17 @@ Then reload the browser tab. Your data is not touched. \`VERSION.txt\` says whic
 
 // ---------- main ----------
 try {
-  const major = Number(process.versions.node.split('.')[0]);
-  if (major < 20) throw new Error(`Node ${process.versions.node} is too old. Install Node 20.19 or later.`);
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major < 20 || (major === 20 && minor < 19)) {
+    throw new Error(`Node.js ${process.versions.node} is too old; this needs 20.19 or later.\n  Install the current LTS from https://nodejs.org (or: ${WIN ? 'winget install OpenJS.NodeJS.LTS' : 'nvm install 22 && nvm alias default 22'}), open a new terminal, and check with: node --version`);
+  }
 
   if (flag('update')) {
     const live = expand(option('live') ?? '.');
     if (!existsSync(join(live, 'live.config.json'))) throw new Error(`${live} is not a live instance (no live.config.json). Run the setup without --update.`);
     build(live);
-    copyFileSync(join(here, 'serve.mjs'), join(live, 'serve.mjs'));
-    copyFileSync(join(here, 'sync-to-github.mjs'), join(live, 'sync-to-github.mjs'));
+    // Also refreshes the start and sync commands, and records where Node is now.
+    launchers(live, JSON.parse(readFileSync(join(live, 'live.config.json'), 'utf8')).dataDir);
     say("\nUpdated. Reload the app's browser tab to pick it up.");
     process.exit(0);
   }
@@ -398,6 +493,7 @@ try {
   say(`Instructions:  ${join(live, 'START-HERE.md')}`);
   say(`\nStart it with:  ${WIN ? join(live, 'start.cmd') : join(live, 'start.sh')}`);
 } catch (e) {
-  console.error(`\nSetup stopped: ${e.message}`);
+  const line = '==================================================================';
+  console.error(`\n${line}\n  PROBLEM: the setup stopped.\n${line}\n\n  ${e.message}\n\n  Nothing else was changed after this point. Fix the problem above and run the same command again.\n`);
   process.exit(1);
 }
