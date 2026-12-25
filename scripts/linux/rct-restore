@@ -1,0 +1,59 @@
+#!/bin/sh
+# Put a root-owned backup back into the Release Control Tower data folder.
+#
+#   sudo rct-restore              list the backups
+#   sudo rct-restore latest       restore the newest
+#   sudo rct-restore 2026-12-24   restore that day's
+#
+# Close the app's browser tab first. What is in the data folder now is not thrown away: it is
+# moved aside to <data folder>.before-restore-<time>, so a restore can itself be undone.
+# The data folder itself stays where it is, so the app still recognises it afterwards.
+set -eu
+
+CONF="${RCT_CONF:-/etc/release-control-tower/backup.conf}"
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+
+DATA="${RCT_DATA_DIR:-}"
+DEST="${RCT_BACKUP_DIR:-/var/backups/release-control-tower}"
+
+fail() { echo "rct-restore: $1" >&2; exit 1; }
+[ -n "$DATA" ] || fail "RCT_DATA_DIR is not set in $CONF"
+[ -d "$DEST" ] || fail "no backups found in $DEST"
+
+list() { ls -1 "$DEST" | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$' | sort -r | sed 's/\.tar\.gz$//'; }
+
+if [ $# -eq 0 ]; then
+  echo "Backups in $DEST (newest first):"
+  list | sed 's/^/  /'
+  echo "Restore one with: sudo $0 latest    or    sudo $0 YYYY-MM-DD"
+  exit 0
+fi
+
+DAY="$1"
+[ "$DAY" = "latest" ] && DAY="$(list | head -n 1)"
+[ -n "$DAY" ] || fail "there are no backups to restore"
+ARCHIVE="$DEST/$DAY.tar.gz"
+[ -f "$ARCHIVE" ] || fail "no backup for '$DAY'. Run without arguments to list them."
+# Check the archive reads cleanly before touching anything.
+tar -tzf "$ARCHIVE" >/dev/null || fail "$ARCHIVE is damaged; choose another day"
+
+# The restored folder must belong to whoever owns the data folder now (you), not to root.
+OWNER="$(stat -c '%u:%g' "$DATA" 2>/dev/null || stat -c '%u:%g' "$(dirname "$DATA")")"
+MODE="$(stat -c '%a' "$DATA" 2>/dev/null || echo 700)"
+
+mkdir -p "$DATA"
+if [ -n "$(ls -A "$DATA")" ]; then
+  ASIDE="$DATA.before-restore-$(date +%Y%m%d-%H%M%S)"
+  mkdir "$ASIDE"
+  # Everything in the folder, hidden files included.
+  find "$DATA" -mindepth 1 -maxdepth 1 -exec mv -t "$ASIDE" {} +
+  chown "$OWNER" "$ASIDE"
+  chmod "$MODE" "$ASIDE"
+  echo "Moved the current contents aside to: $ASIDE"
+fi
+tar -xzf "$ARCHIVE" -C "$DATA"
+chown -R "$OWNER" "$DATA"
+chmod "$MODE" "$DATA"
+echo "Restored the backup from $DAY into: $DATA"
+echo "Open the app again. It will load this folder as it was on $DAY."

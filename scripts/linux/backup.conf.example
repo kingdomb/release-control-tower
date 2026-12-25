@@ -1,0 +1,16 @@
+# Settings for the Release Control Tower daily backup.
+# Install as /etc/release-control-tower/backup.conf and edit the values.
+# Lines are plain NAME=value. Change a number, save, and the next run uses it.
+
+# The folder the app saves into (the one you chose in Set up > Your data).
+RCT_DATA_DIR="/home/YOUR_USER/release-control-tower-data"
+
+# Where the root-owned copies go.
+RCT_BACKUP_DIR="/var/backups/release-control-tower"
+
+# Copies older than this many days are deleted.
+RCT_KEEP_DAYS=30
+
+# ...but the newest this-many copies are always kept, however old they are.
+# This is what protects you after the computer has been off for a long time.
+RCT_KEEP_MIN=2

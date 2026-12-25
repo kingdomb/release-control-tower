@@ -1,0 +1,46 @@
+#!/bin/sh
+# Daily root-owned copy of the Release Control Tower data folder.
+#
+# Install as /etc/cron.daily/release-control-tower-backup (no dot in the name, or cron skips it).
+# Settings come from /etc/release-control-tower/backup.conf; see backup.conf.example.
+#
+# Keeps one archive per day. Deletes archives older than RCT_KEEP_DAYS, except that the newest
+# RCT_KEEP_MIN are always kept, so a long time switched off never leaves you with nothing.
+set -eu
+
+CONF="${RCT_CONF:-/etc/release-control-tower/backup.conf}"
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+
+DATA="${RCT_DATA_DIR:-}"
+DEST="${RCT_BACKUP_DIR:-/var/backups/release-control-tower}"
+KEEP_DAYS="${RCT_KEEP_DAYS:-30}"
+KEEP_MIN="${RCT_KEEP_MIN:-2}"
+
+fail() { echo "rct-backup: $1" >&2; exit 1; }
+case "$KEEP_DAYS" in ''|*[!0-9]*) fail "RCT_KEEP_DAYS must be a whole number (got '$KEEP_DAYS')";; esac
+case "$KEEP_MIN" in ''|*[!0-9]*) fail "RCT_KEEP_MIN must be a whole number (got '$KEEP_MIN')";; esac
+[ -n "$DATA" ] || fail "RCT_DATA_DIR is not set in $CONF"
+# No data folder (yet), or nothing saved in it: nothing to copy, and nothing is deleted either.
+[ -f "$DATA/manifest.json" ] || exit 0
+
+mkdir -p "$DEST"
+chmod 700 "$DEST"
+TODAY="$(date +%F)"
+# Written under a temporary name and renamed, so a copy is never left half-made.
+tar -czf "$DEST/.$TODAY.tmp" -C "$DATA" .
+mv -f "$DEST/.$TODAY.tmp" "$DEST/$TODAY.tar.gz"
+chmod 600 "$DEST/$TODAY.tar.gz"
+
+# Prune: newest first; skip the first KEEP_MIN; delete the rest that are older than the cutoff.
+CUTOFF="$(date -d "$KEEP_DAYS days ago" +%F)"
+N=0
+for f in $(ls -1 "$DEST" | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$' | sort -r); do
+  N=$((N + 1))
+  [ "$N" -le "$KEEP_MIN" ] && continue
+  DAY="${f%.tar.gz}"
+  # Dates in YYYY-MM-DD form sort the same as text, so a plain comparison is enough.
+  if [ "$(printf '%s\n%s\n' "$DAY" "$CUTOFF" | sort | head -n 1)" = "$DAY" ] && [ "$DAY" != "$CUTOFF" ]; then
+    rm -f "$DEST/$f"
+  fi
+done
