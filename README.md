@@ -162,6 +162,17 @@ npm run dev          # http://localhost:5173/release-control-tower/
 | `npm run e2e` | Playwright against the built site: acceptance flows, layout QA, axe |
 | `npm run qa` | Layout QA only: 14 viewport widths, prints a summary table, writes screenshots to `qa-output/` |
 
+## Run a live copy on your own computer
+
+The hosted site and `npm run dev` open on the demo. For real use, build a copy that starts empty and serve it from a fixed local address, so the browser always treats it as the same app:
+
+```bash
+VITE_START_EMPTY=1 npx vite build --base=/ --outDir /path/to/live/app --emptyOutDir
+cd /path/to/live/app && python3 -m http.server 4180 --bind 127.0.0.1    # then open http://localhost:4180/
+```
+
+In the app, choose **Set up → Your data → Keep my data in a folder…** to store the data in a local folder. [Folder storage](docs/FOLDER-STORAGE.md) covers the layout, tamper detection, backups, and locking it down on Linux.
+
 ## Import your own schedule
 
 1. Open **Import**, then **Download CSV template** (or the JSON template, which also shows how to define blackout, freeze, and maintenance windows).
