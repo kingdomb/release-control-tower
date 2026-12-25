@@ -17,6 +17,7 @@ import { WhatIfBar } from './components/WhatIfBar';
 import { DAY, startOfLocalDay, toInterval } from './domain/time';
 import type { Conflict, Dataset, Id, Suggestion } from './domain/types';
 import { milestonePlans } from './engine/milestones';
+import { useStorage } from './state/storageContext';
 import { useStore } from './state/useStore';
 import { CalendarView, type MoveRequest } from './views/CalendarView';
 import { environmentLanes, teamLanes } from './views/lanes';
@@ -27,6 +28,7 @@ const EMPTY: Conflict[] = [];
 
 export default function App() {
   const store = useStore();
+  const storage = useStorage();
   const { dataset: committed, draft, timeZone: tz } = store;
   const [view, setView] = useState<ViewMode>('month');
   const [scope, setScope] = useState<Scope>(integrated);
@@ -185,7 +187,19 @@ export default function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       {store.isDemo && <DemoBanner onClear={store.clearAll} />}
-      <Header actions={actions} timeZone={tz} />
+      <Header
+        actions={actions}
+        timeZone={tz}
+        storage={
+          !storage.folderName
+            ? 'Kept in this browser'
+            : storage.status?.kind === 'conflict' || storage.status?.kind === 'error'
+              ? `Not saved to folder “${storage.folderName}”`
+              : storage.status?.kind === 'saving'
+                ? `Saving to folder “${storage.folderName}”…`
+                : `Saved in folder “${storage.folderName}”`
+        }
+      />
 
       <div className="no-print border-b border-rule bg-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-end gap-3 px-4 py-3">
@@ -322,6 +336,7 @@ export default function App() {
           ds={committed}
           timeZone={tz}
           isDemo={store.isDemo}
+          storage={storage}
           onCommit={store.commit}
           onLoadDemo={store.loadDemo}
           onClearAll={store.clearAll}

@@ -13,9 +13,11 @@ interface Props {
   /** One list, rendered inline at xl+ and inside the menu below xl. */
   actions: HeaderAction[];
   timeZone: string;
+  /** Where the data is kept, in a few words, e.g. 'Saved in folder "plans"'. */
+  storage: string;
 }
 
-export function Header({ actions, timeZone }: Props) {
+export function Header({ actions, timeZone, storage }: Props) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useOverlay(open, () => setOpen(false), panel);
@@ -33,7 +35,9 @@ export function Header({ actions, timeZone }: Props) {
         </svg>
         <div className="min-w-0 flex-1">
           <h1 className="font-cond text-xl font-semibold leading-tight sm:text-2xl">Release Control Tower</h1>
-          <p className="truncate text-xs text-ink-soft">Times shown in {timeZone.replace(/_/g, ' ')}</p>
+          <p className="truncate text-xs text-ink-soft">
+            Times shown in {timeZone.replace(/_/g, ' ')} · <span data-storage>{storage}</span>
+          </p>
         </div>
 
         <nav aria-label="Data actions" className="hidden items-center gap-2 xl:flex">

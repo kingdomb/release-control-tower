@@ -3,7 +3,9 @@ import { ensureEnvironments, ensureProduct, ensureTeam, productInUse, slug, team
 import { fromLocalInput } from '../domain/localInput';
 import { formatRange, toInterval } from '../domain/time';
 import type { Dataset, EnvironmentBooking, Id, Window, WindowKind } from '../domain/types';
+import { SCHEMA_VERSION } from '../data/DataSource';
 import { downloadText } from '../export/download';
+import type { Storage } from '../state/storageContext';
 import { WINDOW_LABEL } from '../views/model';
 import { Modal } from './Modal';
 
@@ -12,6 +14,7 @@ interface Props {
   timeZone: string;
   /** True while the synthetic demo is loaded. */
   isDemo: boolean;
+  storage: Storage;
   onCommit: (dataset: Dataset, label: string) => void;
   onLoadDemo: () => void;
   onClearAll: () => void;
@@ -33,7 +36,7 @@ const WINDOW_HELP: Record<WindowKind, string> = {
 };
 
 /** Everything a schedule needs besides its releases: who owns what, and the windows and bookings around them. */
-export function SetupDialog({ ds, timeZone, isDemo, onCommit, onLoadDemo, onClearAll, onClose }: Props) {
+export function SetupDialog({ ds, timeZone, isDemo, storage, onCommit, onLoadDemo, onClearAll, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('teams');
   return (
     <Modal
@@ -57,7 +60,7 @@ export function SetupDialog({ ds, timeZone, isDemo, onCommit, onLoadDemo, onClea
         {tab === 'teams' && <Teams ds={ds} onCommit={onCommit} />}
         {tab === 'windows' && <Windows ds={ds} timeZone={timeZone} onCommit={onCommit} />}
         {tab === 'bookings' && <Bookings ds={ds} timeZone={timeZone} onCommit={onCommit} />}
-        {tab === 'data' && <Data ds={ds} isDemo={isDemo} onLoadDemo={onLoadDemo} onClearAll={onClearAll} />}
+        {tab === 'data' && <Data ds={ds} isDemo={isDemo} storage={storage} onLoadDemo={onLoadDemo} onClearAll={onClearAll} />}
       </div>
     </Modal>
   );
@@ -432,7 +435,21 @@ function Bookings({ ds, timeZone, onCommit }: TimedPart) {
   );
 }
 
-function Data({ ds, isDemo, onLoadDemo, onClearAll }: Pick<Props, 'ds' | 'isDemo' | 'onLoadDemo' | 'onClearAll'>) {
+function Data({ ds, isDemo, storage, onLoadDemo, onClearAll }: Pick<Props, 'ds' | 'isDemo' | 'storage' | 'onLoadDemo' | 'onClearAll'>) {
+  const current = () => ({ version: SCHEMA_VERSION, dataset: ds, isDemo, savedAt: new Date().toISOString() }) as const;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await action();
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const hasData = Object.values(ds).some((v) => Array.isArray(v) && v.length > 0);
   return (
     <div className="space-y-5 text-sm">
@@ -443,10 +460,45 @@ function Data({ ds, isDemo, onLoadDemo, onClearAll }: Pick<Props, 'ds' | 'isDemo
           </>
         ) : (
           <>
-            <strong>This is your own data.</strong> It is kept in this browser only. Download a backup now and then.
+            <strong>This is your own data.</strong>{' '}
+            {storage.folderName ? `It is kept in the folder “${storage.folderName}” on this computer.` : 'It is kept in this browser only. Download a backup now and then, or keep it in a folder.'}
           </>
         )}
       </p>
+
+      <section>
+        <h3 className="font-cond text-lg font-semibold">Where it is kept</h3>
+        {storage.folderName ? (
+          <>
+            <p className="max-w-prose text-ink-soft">
+              In the folder <strong className="text-ink">{storage.folderName}</strong>, saved after every change, with a dated copy each day in its{' '}
+              <code>backups</code> folder. Every file has a fingerprint: if one is changed outside the app, the app notices the next time it opens
+              and will not load it until you decide what to do.
+            </p>
+            <button type="button" className="btn mt-2" disabled={busy} onClick={() => run(() => storage.disconnect(current()))}>
+              Stop using this folder
+            </button>
+            <p className="mt-1 text-xs text-ink-soft">Your data moves back into the browser. The folder is left as it is.</p>
+          </>
+        ) : storage.supported ? (
+          <>
+            <p className="max-w-prose text-ink-soft">
+              In this browser. You can keep it in a folder on this computer instead: it survives clearing the browser, is easy to back up, and is
+              checked for changes made outside the app. Choose an empty folder to move what is here into it, or a folder the app already uses to
+              open that.
+            </p>
+            <button type="button" className="btn mt-2" disabled={busy} onClick={() => run(() => storage.connect(current()))}>
+              Keep my data in a folder…
+            </button>
+          </>
+        ) : (
+          <p className="max-w-prose text-ink-soft">
+            In this browser. Keeping it in a folder on your computer needs Chrome, Edge or another Chromium browser; this browser cannot write to
+            folders.
+          </p>
+        )}
+        {failed && <p className="mt-2 text-alert">That did not work: {failed}</p>}
+      </section>
 
       <section>
         <h3 className="font-cond text-lg font-semibold">Back up</h3>

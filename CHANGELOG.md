@@ -37,6 +37,12 @@ schedule from an empty start, an in-app user guide, and a larger demo.
 - **DORA baseline.** Type the four figures from before you began, or let deployments from before a
   tracking date be the baseline. The demo ships 12 baseline and 12 tracked weeks of invented history.
 - **Backup.** Set up, Your data downloads everything as one JSON file that Import restores.
+- **Folder storage.** In Chromium browsers, live data can be kept in a folder on the computer with
+  no server: sub-folders by kind of data, a dated backup each day, and a SHA-256 fingerprint of
+  every file sealed with a key held only in the browser. Files changed outside the app are not
+  loaded; the app names them and offers to restore the last intact backup. A save is held back if
+  another window changed the folder first. See `docs/FOLDER-STORAGE.md`, which also covers
+  locking the folder down on Linux.
 - **User guide** (`docs/USER-GUIDE.md`), written in plain language with a full list of
   limitations. The same file opens inside the app from the header.
 - Demo data: 80 releases (was 60), three milestones (one tight, one on track, one late), and an

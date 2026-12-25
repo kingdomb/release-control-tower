@@ -26,7 +26,7 @@ The first time you open the app it shows a **demo**: made-up data for a fictiona
 3. Select **Set up**, then **Windows**, and add your maintenance windows, blackouts and freezes.
 4. Carry on adding releases. Conflicts appear as soon as two things clash.
 5. When a release has run, open it, set **Status** to Completed, and fill in **How it went**. That feeds the DORA metrics.
-6. Now and then, select **Set up**, **Your data**, **Download all data** to keep a backup.
+6. Decide where your data lives. Select **Set up**, **Your data**. Either choose **Keep my data in a folder…** (see below), or stay in the browser and use **Download all data** now and then as a backup.
 
 If you already have a schedule in a spreadsheet, use **Import** instead of step 2.
 
@@ -129,7 +129,31 @@ Select **Set up** in the header.
 - **Teams and products.** Add them here, or let New release create them. A product can be removed once it has no releases, and a team once it has no products.
 - **Windows.** Add a maintenance window, a blackout or a freeze: a name, from and until, and which environment and team it applies to. Each window is one stretch of time, so a weekly slot is one window per week.
 - **Bookings.** Reserve an environment for something that is not a release, such as a test cycle.
-- **Your data.** Download a backup of everything, clear everything, or load the demo.
+- **Your data.** Choose where your data is kept, download a backup of everything, clear everything, or load the demo.
+
+## Keeping your data in a folder
+
+By default your schedule is stored inside the browser. In Chrome or Edge you can keep it in a folder on your computer instead. No server is needed.
+
+1. Select **Set up**, **Your data**, **Keep my data in a folder…**.
+2. Choose a folder. An empty one is best. What you have on screen is written into it.
+3. The header now says *Saved in folder "…"*. Every change is saved there straight away.
+
+What you get:
+
+- **It survives clearing the browser.** The files are on your disk.
+- **Sub-folders by kind of data:** `schedule`, `setup`, `guardrails`, `milestones`, `dora`, and `backups`.
+- **A dated backup every day,** inside `backups`. The newest 14 are kept.
+- **Hand edits are caught.** Every file has a fingerprint, and the set is sealed with a key only your browser holds. If a file is changed outside the app, the app refuses to load it, tells you which file, and offers to restore the last backup.
+
+Good to know:
+
+- After you restart the browser it asks you to allow access to the folder again. Select **Allow access to the folder**.
+- If you choose a folder the app has already used, that folder's schedule is loaded. What was in the browser is left untouched.
+- **Stop using this folder** moves your data back into the browser and leaves the folder as it is.
+- If two windows save to the same folder, the second is held back and asks you which version to keep.
+
+The repository file `docs/FOLDER-STORAGE.md` has the full details, including how to lock the folder down on Linux.
 
 ## Release details
 
@@ -287,8 +311,13 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 
 ### Your data
 
-- **It lives in this browser only.** There are no accounts and nothing is sent to a server. A colleague cannot see your schedule, and another browser or computer will not have it.
-- **Clearing your browser's site data deletes it.** Nothing is backed up for you. Download a backup from Set up, Your data.
+- **It lives on this computer only:** in this browser, or in a folder you choose. There are no accounts and nothing is sent to a server. A colleague cannot see your schedule unless you share the folder or a backup file.
+- **Folder storage needs Chrome, Edge or another Chromium browser.** Firefox and Safari can only keep data in the browser.
+- **Folder protection detects changes; it cannot prevent them.** Anyone who can write to the folder can still edit or delete files. The app notices and offers a backup, but it cannot lock files.
+- **The seal belongs to one browser profile.** Open the folder from another browser or computer and the app can check the fingerprints but not the seal, and asks whether to trust it.
+- **Files in the folder are readable by anyone who can open it.** Nothing is encrypted.
+- **Two people cannot edit the same folder at once.** The second save is caught, not merged.
+- **If your data is kept in the browser, clearing the browser's site data deletes it.** Keep it in a folder, or download a backup from Set up, Your data.
 - **Undo is short-lived.** It remembers up to 50 changes and forgets them when you reload the page.
 - **The demo data moves.** It is rebuilt around the current week each time you load it.
 
