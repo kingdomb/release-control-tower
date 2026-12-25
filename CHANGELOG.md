@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - 2026-12-24
+## [0.2.0] - 2026-12-25
 
 Milestones and the critical path, DORA metrics from your own releases, everything needed to run a
 schedule from an empty start, an in-app user guide, and a larger demo.
