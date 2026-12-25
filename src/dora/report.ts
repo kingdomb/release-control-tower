@@ -1,5 +1,5 @@
 import { DAY, HOUR, toInterval } from '../domain/time';
-import type { Dataset, Deployment } from '../domain/types';
+import type { Dataset, Deployment, Id } from '../domain/types';
 import { inRange, outcomes, summarize, weekly, type DoraSummary, type Outcomes, type WeekSummary } from './metrics';
 import { weekStart } from './mock';
 
@@ -24,10 +24,41 @@ export function deploymentsFromReleases(ds: Dataset, timeZone: string): Deployme
         at: new Date(at).toISOString(),
         leadTimeHours: Number.isNaN(began) || began > at ? null : (at - began) / HOUR,
         failed: !!r.failed,
+        productId: r.productId,
         ...(r.failed && !Number.isNaN(restored) && restored >= at ? { restoreHours: (restored - at) / HOUR } : {}),
       };
     });
 }
+
+/** Narrow the metrics to one team or one product. Both null = everything together. */
+export interface DoraScope {
+  teamId: Id | null;
+  productId: Id | null;
+}
+export const COLLECTIVE: DoraScope = { teamId: null, productId: null };
+
+/** Every deployment counted, oldest first: recorded history plus completed Production releases up to `now`. */
+export function allDeployments(ds: Dataset, timeZone: string, now: number): Deployment[] {
+  return [...ds.deployments, ...deploymentsFromReleases(ds, timeZone)]
+    .filter((d) => Date.parse(d.at) <= now)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
+/** The moment tracking began: the date that was set, or else the week of the first deployment of all. */
+function trackingStartOf(ds: Dataset, all: Deployment[]): number | null {
+  const set = ds.dora.trackingStart ? Date.parse(ds.dora.trackingStart) : NaN;
+  if (!Number.isNaN(set)) return set;
+  return all.length ? weekStart(Date.parse(all[0]!.at)) : null;
+}
+
+const inScope = (ds: Dataset, scope: DoraScope) => {
+  if (scope.productId) return (d: Deployment) => d.productId === scope.productId;
+  if (scope.teamId) {
+    const ids = new Set(ds.products.filter((p) => p.teamId === scope.teamId).map((p) => p.id));
+    return (d: Deployment) => !!d.productId && ids.has(d.productId);
+  }
+  return () => true;
+};
 
 export interface DoraReport {
   /** Every deployment counted: recorded history plus completed Production releases, oldest first. */
@@ -51,14 +82,14 @@ export interface DoraReport {
  * The DORA picture for a dataset at `now`. Weeks begin Monday 00:00 UTC. The current week is
  * included only once it has a deployment, so an unfinished week does not read as a collapse.
  */
-export function doraReport(ds: Dataset, timeZone: string, now: number): DoraReport {
-  const deployments = [...ds.deployments, ...deploymentsFromReleases(ds, timeZone)]
-    .filter((d) => Date.parse(d.at) <= now)
-    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-  const set = ds.dora.trackingStart ? Date.parse(ds.dora.trackingStart) : NaN;
-  const first = deployments.length ? Date.parse(deployments[0]!.at) : null;
-  const trackingStart = !Number.isNaN(set) ? set : first === null ? null : weekStart(first);
-  const entered = ds.dora.baseline;
+export function doraReport(ds: Dataset, timeZone: string, now: number, scope: DoraScope = COLLECTIVE): DoraReport {
+  const all = allDeployments(ds, timeZone, now);
+  // The periods are the same for every team and product, so their figures can be compared.
+  const trackingStart = trackingStartOf(ds, all);
+  const scoped = !!(scope.teamId || scope.productId);
+  const deployments = all.filter(inScope(ds, scope));
+  // Figures typed in as a baseline describe everything together, so they are not used for one team or product.
+  const entered = scoped ? null : ds.dora.baseline;
   const enteredSummary: DoraSummary | null = entered
     ? { deployments: 0, failed: 0, frequency: entered.frequency, leadTime: entered.leadTimeHours, failureRate: entered.failureRate, mttr: entered.mttrHours }
     : null;
@@ -95,4 +126,40 @@ export function doraReport(ds: Dataset, timeZone: string, now: number): DoraRepo
   }));
 
   return { deployments, trackingStart, tracked, baseline, weeks };
+}
+
+export interface BreakdownRow {
+  /** Team or product id; null for deployments that name no product. */
+  id: Id | null;
+  name: string;
+  tracked: DoraSummary | null;
+  /** From history before tracking began; null when there is none for this row. */
+  baseline: DoraSummary | null;
+}
+
+/** The four metrics side by side for every team, or every product, over the same periods. */
+export function doraBreakdown(ds: Dataset, timeZone: string, now: number, by: 'team' | 'product'): BreakdownRow[] {
+  const groups: { id: Id | null; name: string; scope: DoraScope }[] =
+    by === 'team'
+      ? ds.teams.map((t) => ({ id: t.id, name: t.name, scope: { teamId: t.id, productId: null } }))
+      : ds.products.map((p) => ({ id: p.id, name: p.name, scope: { teamId: null, productId: p.id } }));
+  const rows: BreakdownRow[] = groups
+    .map((g) => {
+      const r = doraReport(ds, timeZone, now, g.scope);
+      return { id: g.id, name: g.name, tracked: r.tracked?.summary ?? null, baseline: r.baseline?.source === 'history' ? r.baseline.summary : null, any: r.deployments.length > 0 };
+    })
+    .filter((r) => r.any)
+    .map((r): BreakdownRow => ({ id: r.id, name: r.name, tracked: r.tracked, baseline: r.baseline }))
+    .sort((a, b) => (b.tracked?.deployments ?? 0) - (a.tracked?.deployments ?? 0) || a.name.localeCompare(b.name));
+
+  // Deployments with no product (older imported history) are shown, not silently dropped.
+  const known = new Set(ds.products.map((p) => p.id));
+  const loose = allDeployments(ds, timeZone, now).filter((d) => !d.productId || !known.has(d.productId));
+  if (loose.length) {
+    const start = trackingStartOf(ds, allDeployments(ds, timeZone, now));
+    const since = start === null ? loose : inRange(loose, start, Infinity);
+    const whole = doraReport(ds, timeZone, now);
+    rows.push({ id: null, name: 'No product recorded', tracked: since.length ? summarize(since, whole.tracked?.weeks ?? 1) : null, baseline: null });
+  }
+  return rows;
 }

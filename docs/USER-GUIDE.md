@@ -85,7 +85,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 | --- | --- |
 | Time overlap | Two releases touch the same product, or the same underlying system, at overlapping times. |
 | Environment double-booking | Two things need the same environment at once: two releases, or a release and a booking. |
-| Guardrail violation | A release falls inside a blackout or freeze. Or a Normal change to Production is not completely inside a maintenance window. |
+| Guardrail violation | A release falls inside a blackout or freeze. Or a Normal change to Production is not completely inside a maintenance window. (The second part only applies once you have at least one maintenance window; with none set up, it is switched off.) |
 | Dependency order | A release is scheduled before the release it waits for has finished. Also raised when releases wait on each other in a circle. |
 | Incomplete change request | A Normal or Emergency change has no rollback plan or no test plan. |
 
@@ -124,14 +124,49 @@ The What-if box then shows:
 - After you add it, its details open so you can fill in the rest.
 - **Delete release**, at the bottom of the release details, removes it along with its links to other releases. **Undo** brings it back.
 
-## Set up: teams, windows, bookings and your data
+## Set up: teams, windows, bookings, systems, working time and your data
 
-Select **Set up** in the header.
+Select **Set up** in the header. It has six parts.
 
-- **Teams and products.** Add them here, or let New release create them. A product can be removed once it has no releases, and a team once it has no products.
-- **Windows.** Add a maintenance window, a blackout or a freeze: a name, from and until, and which environment and team it applies to. Each window is one stretch of time, so a weekly slot is one window per week.
-- **Bookings.** Reserve an environment for something that is not a release, such as a test cycle.
-- **Your data.** Choose where your data is kept, download a backup of everything, clear everything, or load the demo.
+### Teams and products
+
+- Add a team, then add products to it. New release can also create both as you type.
+- **Rename** a team. **Change** a product to rename it or move it to another team. Every release, milestone and metric stays attached.
+- A product can be removed once it has no releases, and a team once it has no products.
+
+### Windows
+
+- Add a maintenance window, a blackout or a freeze: a name, from and until, and which environment and team it applies to.
+- **Repeat every week.** Tick it and say for how many weeks (2 to 104). The app makes one window per week at the same time of day. The list shows each as "one of N weekly".
+- **Change** a window. If it is part of a weekly series, a tick box lets you change all of them the same way (same new time of day, length, name and scope), or just that one.
+- **Remove** one window, or **Remove all N** of a series.
+
+### Bookings
+
+- Reserve an environment for something that is not a release, such as a test cycle.
+- **Change** or **Remove** any booking.
+
+### Systems
+
+Systems are the things releases change: a database, a service, a cluster.
+
+- Add a system, and say what it **depends on** if anything (for example, the Orders App depends on the Orders Database).
+- In a release's details, tick the systems it touches under **Systems it touches**.
+- Two releases that touch the same system at the same time are flagged, even if they are different products.
+- When you try out a move, the ripple effect includes releases to systems that depend on the one you moved.
+
+### Working time
+
+By default, spare time counts every hour, day and night. Here you can count working hours only.
+
+- Tick **Count spare time in working hours only**, choose the working days, and when work begins and finishes.
+- Example: a release finishes Friday 17:00 and its milestone is Monday 10:00. On the clock that is 65 hours of spare time. In working hours (Monday to Friday, 9 to 5) it is 1 hour.
+- Milestones, release details, the what-if box and the CAB agenda all switch together. Amounts read like "2 working days 3h".
+- "Tight" then means less than one working day to spare.
+
+### Your data
+
+Choose where your data is kept, download a backup of everything, clear everything, or load the demo.
 
 ## Keeping your data in a folder
 
@@ -166,6 +201,7 @@ Select any strip to open its details.
 - **Schedule:** title, product, environment, times, change class, status, and the milestone it must be finished for.
 - **Change request:** five fields. A Normal or Emergency change needs a rollback plan and a test plan.
 - **Dependencies:** the releases this one waits for. Remove a link, or add one from the list.
+- **Systems it touches:** tick the systems this release changes. See Set up, Systems.
 - **Milestones and spare time:** shown when the release is needed for a milestone.
 
 To save, select **Preview impact** first, then **Save changes**. This two-step save is deliberate: you always see what a change does before it is stored.
@@ -266,6 +302,14 @@ A baseline is what your figures are compared with. Select **Baseline settings** 
 
 If you leave the figures blank and you have deployments from before the tracking date, those earlier deployments are the baseline instead.
 
+### Everything together, one team, or one product
+
+The page opens on **everything together**. Use **Show the metrics for** to pick one team or one product instead: every tile, the bar graph and the pie charts then show only that team's or product's deployments, over the same periods.
+
+The **Compare** table puts them side by side: choose **By team** or **By product** for one row each, with the four metrics and an arrow showing better or worse against that team's or product's own earlier history. Select a name in the table to see its charts.
+
+A deployment belongs to the product of its release, and so to that product's team.
+
 ### What you see
 
 - **Four tiles.** Each shows the tracked figure, the baseline, and whether the change is better or worse and by how much.
@@ -326,11 +370,11 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 
 ### What you can and cannot edit
 
-- **Windows and bookings can be added and removed, not edited.** To change one, remove it and add it again.
-- **A window is one stretch of time.** There is no "every Saturday". Add one per week, or import them.
-- **Whole-day releases and whole-day windows can only come from Import.** On screen, everything has a time.
-- **The systems a release touches can only come from Import.** So can the links between systems ("the app depends on the database").
-- **Teams and products cannot be renamed.** Add a new one and move the releases, or re-import.
+- **Repeats are weekly and have an end.** A repeat makes real windows, at most 104 (two years). There is no "every day", "every month" or "forever". When the last one is near, add more.
+- **Changing a whole series moves every window by the same amount.** You cannot give week 3 a different rule and keep it in the series; change that one on its own.
+- **Bookings do not repeat.** Add each one.
+- **Whole-day releases, windows and bookings can only come from Import,** and whole-day windows and bookings cannot be changed on screen. On screen, everything has a time.
+- **A system can depend on one other system,** not several.
 - **There are exactly three kinds of environment:** Dev, Staging/UAT and Production.
 - **Whole-day releases cannot be dragged on the timeline.** Edit their dates in the release details. Completed and cancelled releases cannot be dragged in the month and week views.
 
@@ -343,7 +387,9 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 
 ### Milestones, spare time and the critical path
 
-- **Spare time counts every hour of the day and night.** It does not know about working hours, weekends or holidays. "2 days" means 48 hours on the clock.
+- **Spare time counts every hour of the day and night unless you turn on working time** (Set up, Working time).
+- **Working time knows nothing about public holidays or leave.** Every chosen weekday counts, with the same hours each day, for everyone.
+- **Working time changes how spare time is counted, not the rules.** A release scheduled at 3 a.m. is not flagged for being outside working hours. Suggestions and the usable-spare-time search still step through every hour of the day.
 - **Usable spare time checks only the release you are looking at.** It finds the latest slot that release could move to without breaking a rule. It does not check whether the releases waiting for it would then land in a blackout, a freeze or a booked environment. Use What-if to test a real move.
 - **Usable spare time looks at most 28 days ahead.**
 - **Only the release details show usable spare time.** The Milestones table, the calendar markings and the CAB agenda show plain spare time.
@@ -351,7 +397,7 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **A dependency means one thing:** B cannot begin until A has finished. There is no "begin together" and no built-in waiting time between them.
 - **A release can be assigned to one milestone.** It can still sit on the path of several, by being something their releases wait for.
 - **Shared systems are not part of the critical path.** If two releases touch related systems but neither waits for the other, the ripple effect lists them, but the milestone sums ignore them.
-- **"Tight" is fixed at less than one day.** You cannot change that threshold.
+- **"Tight" is fixed at less than one day** (one working day when working time is on). You cannot change that threshold.
 - **A milestone with a circular dependency cannot be calculated** until the circle is removed.
 
 ### DORA metrics
@@ -364,7 +410,9 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **Weeks begin on Monday in UTC.** The current week appears once it has a deployment in it. The bar graph shows at most 24 weeks.
 - **Earlier deployment history can only be loaded from a JSON file.** There is no spreadsheet import for it. Typing the four baseline figures is the simple alternative.
 - **There are no industry benchmark bands.** The page compares you with your own baseline, not with "elite" or "high" performers.
-- **It is one figure for the whole organisation.** There is no breakdown by team or product.
+- **Figures you type in as a baseline describe everything together.** They are not used when you look at one team or product; those compare against their own earlier deployments, if there are any.
+- **A team with few deployments has jumpy figures.** One failure out of two is 50%.
+- **Deployments loaded without a product** (older imported history) appear in the Compare table as "No product recorded" and count only in the collective view.
 - **Lead time uses the middle value and time to recovery uses the average.** One very slow recovery can pull the average up a lot in a week with few failures.
 
 ### Time zones

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeRelease } from '../data/edit';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
-import { formatDuration, formatShort, isValidTimed, toInterval } from '../domain/time';
+import { formatShort, isValidTimed, toInterval } from '../domain/time';
 import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
-import { milestonePlans, plansByRelease, usableFloat } from '../engine/milestones';
+import { milestonePlans, plansByRelease, span, usableFloat } from '../engine/milestones';
 import type { Store } from '../state/useStore';
 import { planSummary, RULE_LABEL } from '../views/model';
 import { ChangeClassBadge } from './ChangeClassBadge';
@@ -54,6 +54,7 @@ function applyForm(ds: Dataset, f: Form): Dataset {
   const hasCr = ds.changeRequests.some((c) => c.releaseId === f.release.id);
   const release = { ...f.release };
   if (!release.milestoneId) delete release.milestoneId;
+  if (!release.configItemIds?.length) delete release.configItemIds;
   // How it went only means something once the release has run.
   if (release.status !== 'completed' || !release.workStartedAt) delete release.workStartedAt;
   if (release.status !== 'completed' || !release.failed) delete release.failed;
@@ -91,11 +92,11 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
   // Milestones this release is needed for, with how far it can really slip for each.
   const milestoneInfo = useMemo(
     () =>
-      (plansByRelease(milestonePlans(base, { timeZone: tz })).get(releaseId) ?? []).map(({ plan, step }) => ({
-        plan,
-        step,
-        usable: usableFloat(base, releaseId, step.floatMs, { timeZone: tz }),
-      })),
+      (plansByRelease(milestonePlans(base, { timeZone: tz })).get(releaseId) ?? []).map(({ plan, step }) => {
+        const usable = usableFloat(base, releaseId, step.floatMs, { timeZone: tz });
+        // Shown on the same clock as the spare time itself (working hours when that is on).
+        return { plan, step, usable, usableText: span(base, step.projectedEnd, usable.usableMs, { timeZone: tz }).text };
+      }),
     [base, releaseId, tz],
   );
   const conflicts = (store.draftConflicts ?? store.conflicts).filter((c) => c.releaseIds.includes(releaseId));
@@ -405,11 +406,39 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
               </select>
             </div>
             {requiredBy.length > 0 && <p>Waiting for this one: {requiredBy.map(title).join(', ')}</p>}
-            {(r.configItemIds ?? []).length > 0 && (
-              <p>
-                Touches:{' '}
-                {(r.configItemIds ?? []).map((id) => ds.configItems.find((c) => c.id === id)?.name ?? id).join(', ')}
-              </p>
+          </fieldset>
+
+          <fieldset className="space-y-2 text-sm">
+            <legend className="mb-2 font-cond text-lg font-semibold">Systems it touches</legend>
+            {ds.configItems.length === 0 ? (
+              <p className="text-ink-soft">No systems are set up. Add them under Set up, Systems, to have clashes on a shared system flagged.</p>
+            ) : (
+              <>
+                <p className="text-xs text-ink-soft">Two releases that touch the same system at the same time are flagged.</p>
+                <ul className="grid gap-x-4 sm:grid-cols-2" aria-label="Systems it touches">
+                  {[...ds.configItems]
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((c) => {
+                      const on = (r.configItemIds ?? []).includes(c.id);
+                      return (
+                        <li key={c.id}>
+                          <label className="flex min-h-[44px] items-center gap-2">
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 shrink-0"
+                              checked={on}
+                              onChange={() => {
+                                const next = on ? (r.configItemIds ?? []).filter((x) => x !== c.id) : [...(r.configItemIds ?? []), c.id];
+                                set({ configItemIds: next.length ? next : undefined });
+                              }}
+                            />
+                            <span className="min-w-0">{c.name}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </>
             )}
           </fieldset>
 
@@ -418,7 +447,7 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
               <h3 id="drawer-milestones" className="font-cond text-lg font-semibold">
                 Milestones and spare time
               </h3>
-              {milestoneInfo.map(({ plan, step, usable }) => (
+              {milestoneInfo.map(({ plan, step, usable, usableText }) => (
                 <div key={plan.milestone.id} className="space-y-2 rounded border border-rule p-3">
                   <h4 className="flex flex-wrap items-center gap-2 font-semibold">
                     <span aria-hidden="true">◆</span>
@@ -430,19 +459,22 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
                   </p>
                   {step.floatMs < 0 ? (
                     <p>
-                      <strong className="text-alert">No spare time.</strong> This release would have to finish {formatDuration(step.floatMs)} earlier
+                      <strong className="text-alert">No spare time.</strong> This release would have to finish {step.spare} earlier
                       for the milestone to be met.
                     </p>
                   ) : (
                     <>
                       <p>
-                        <strong>Spare time: {formatDuration(step.floatMs)}.</strong> This release can finish that much later before the milestone is
+                        <strong>
+                          Spare time: {step.spare}
+                          {plan.clock === 'working' ? ' (working hours)' : ''}.
+                        </strong>{' '} This release can finish that much later before the milestone is
                         missed.{step.critical ? ' Nothing the milestone needs has less, so it is on the critical path.' : ''}
                       </p>
                       {step.floatMs > 0 &&
                         (usable.limitedBy ? (
                           <p className="rounded border border-amber/50 bg-amber-tint p-2" role="note">
-                            <strong>Usable: {formatDuration(usable.usableMs)}.</strong> Moving it later than that breaks a rule: {usable.limitedBy}
+                            <strong>Usable: {usableText}.</strong> Moving it later than that breaks a rule: {usable.limitedBy}
                           </p>
                         ) : (
                           <p className="text-ink-soft">All of it is usable: its latest slot breaks no window, booking or overlap rule.</p>

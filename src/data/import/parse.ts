@@ -1,7 +1,7 @@
 import Papa from 'papaparse';
 import { isValidTimed } from '../../domain/time';
 import type { Dataset } from '../../domain/types';
-import { emptyDataset } from '../../domain/types';
+import { defaultSettings, emptyDataset } from '../../domain/types';
 import { autoMap, CSV_TEMPLATE } from './fields';
 import { importRows, type RowError } from './rows';
 
@@ -59,7 +59,7 @@ export function parseFile(name: string, text: string): ParsedFile {
 export function validateDataset(input: Partial<Dataset>): ParsedFile {
   const ds: Dataset = { ...emptyDataset(), ...input };
   for (const key of Object.keys(emptyDataset()) as (keyof Dataset)[]) {
-    if (key !== 'dora' && !Array.isArray(ds[key])) return { kind: 'error', message: `"${key}" must be a list.` };
+    if (key !== 'dora' && key !== 'settings' && !Array.isArray(ds[key])) return { kind: 'error', message: `"${key}" must be a list.` };
   }
   const errors: string[] = [];
   const deployments = ds.deployments.filter((d, i) => {
@@ -71,6 +71,12 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
     return ok;
   });
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const wt = (ds.settings as Partial<Dataset['settings']> | undefined)?.workingTime;
+  const hour = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 24;
+  const settings =
+    wt && typeof wt.enabled === 'boolean' && Array.isArray(wt.days) && wt.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) && hour(wt.startHour) && hour(wt.endHour) && wt.endHour > wt.startHour
+      ? { workingTime: { enabled: wt.enabled, days: wt.days, startHour: wt.startHour, endHour: wt.endHour } }
+      : defaultSettings();
   const base = ds.dora?.baseline;
   const dora = {
     trackingStart: typeof ds.dora?.trackingStart === 'string' && !Number.isNaN(Date.parse(ds.dora.trackingStart)) ? ds.dora.trackingStart : null,
@@ -131,7 +137,11 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
   });
   return {
     kind: 'dataset',
-    dataset: { ...ds, releases, windows, dependencies, milestones, deployments, dora, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
+    dataset: { ...ds, releases, windows, dependencies, milestones, deployments: deployments.map((d) => {
+        // A product that no longer exists is dropped from the record; the deployment itself still counts.
+        if (d.productId && !products.has(d.productId)) delete d.productId;
+        return d;
+      }), dora, settings, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
     errors,
   };
 }

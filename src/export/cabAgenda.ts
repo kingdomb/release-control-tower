@@ -1,4 +1,4 @@
-import { DAY, formatDuration, overlaps, toInterval, type Interval } from '../domain/time';
+import { DAY, overlaps, toInterval, type Interval } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Release } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, type MilestonePlan } from '../engine/milestones';
@@ -15,7 +15,7 @@ export interface AgendaChange {
   missing: string[];
   conflictCount: number;
   /** Milestones this change is needed for, with its spare time for each. */
-  milestones: { name: string; floatMs: number; critical: boolean }[];
+  milestones: { name: string; floatMs: number; spare: string; critical: boolean }[];
 }
 
 export interface OpenRisk {
@@ -59,7 +59,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
       impactRisk: cr?.impactRisk ?? '',
       missing: r.changeClass === 'standard' ? [] : missingPlans(cr),
       conflictCount: weekConflicts.filter((c) => c.releaseIds.includes(r.id)).length,
-      milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, critical: step.critical })),
+      milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, spare: step.spare, critical: step.critical })),
     };
   };
   const changes: CabAgenda['changes'] = { normal: [], emergency: [], standard: [] };
@@ -81,7 +81,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
 
   for (const p of milestones) {
     if (p.status === 'late') {
-      risks.push({ releaseId: '', title: `Milestone: ${p.milestone.name}`, kind: 'milestone', text: `Late by ${formatDuration(p.slackMs!)} as scheduled.` });
+      risks.push({ releaseId: '', title: `Milestone: ${p.milestone.name}`, kind: 'milestone', text: `Late by ${p.spare} as scheduled.` });
     } else if (p.status === 'cycle') {
       risks.push({ releaseId: '', title: `Milestone: ${p.milestone.name}`, kind: 'milestone', text: 'Its releases wait on each other in a circle, so it cannot be planned.' });
     }

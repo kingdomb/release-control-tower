@@ -48,7 +48,7 @@ export class LocalDataSource implements DataSource {
 export function migrate(parsed: { version?: number; dataset?: unknown; isDemo?: boolean; savedAt?: string } | null): StoredState | null {
   if (!parsed || !parsed.dataset || typeof parsed.dataset !== 'object') return null;
   if (parsed.version === SCHEMA_VERSION) return parsed as StoredState;
-  if (parsed.version === 1 || parsed.version === 2) {
+  if (typeof parsed.version === 'number' && parsed.version >= 1 && parsed.version < SCHEMA_VERSION) {
     if (parsed.isDemo) return null;
     return {
       version: SCHEMA_VERSION,

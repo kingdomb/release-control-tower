@@ -137,7 +137,7 @@ export function WhatIfBar({ store, onOpenRelease }: Props) {
 function standing(p: MilestonePlan): string {
   if (p.status === 'cycle') return 'cannot be planned (circular dependency)';
   if (p.slackMs == null) return 'nothing assigned';
-  return spareText(p.slackMs);
+  return spareText(p.spare, p.slackMs < 0);
 }
 
 function DiffList({ title, items, tone }: { title: string; items: Conflict[]; tone: 'alert' | 'go' }) {

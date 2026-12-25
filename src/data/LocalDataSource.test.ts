@@ -29,6 +29,14 @@ describe('stored data migration', () => {
     expect(migrate({ version: 2, dataset, isDemo: true })).toBeNull();
   });
 
+  it('gives a version 3 schedule default settings (working time off)', () => {
+    const { settings, ...dataset } = emptyDataset();
+    void settings;
+    const out = migrate({ version: 3, dataset, isDemo: false })!;
+    expect(out.version).toBe(SCHEMA_VERSION);
+    expect(out.dataset.settings).toEqual({ workingTime: { enabled: false, days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17 } });
+  });
+
   it('drops version 1 demo data so the current demo is generated', () => {
     expect(migrate(v1(true))).toBeNull();
   });

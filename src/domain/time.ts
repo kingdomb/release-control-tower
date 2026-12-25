@@ -1,4 +1,4 @@
-import type { Timed } from './types';
+import type { Timed, WorkingTime } from './types';
 
 /** Half-open interval in epoch milliseconds: [start, end). */
 export interface Interval {
@@ -146,4 +146,39 @@ export function formatDuration(ms: number): string {
   if (d) return h ? `${d}d ${h}h` : `${d}d`;
   if (h) return m ? `${h}h ${m}m` : `${h}h`;
   return m ? `${m}m` : '0h';
+}
+
+/** Length of one working day under `wt`, in ms. */
+export const workDayMs = (wt: WorkingTime) => Math.max(0, wt.endHour - wt.startHour) * HOUR;
+
+/**
+ * Working time between two instants: only the hours inside `wt` on its working days, read in
+ * `timeZone` (so a day that loses or gains an hour to daylight saving is still measured right).
+ */
+export function workingMsBetween(from: number, to: number, wt: WorkingTime, timeZone: string): number {
+  if (to <= from || wt.endHour <= wt.startHour || !wt.days.length) return 0;
+  let total = 0;
+  for (let day = startOfLocalDay(from, timeZone); day < to; ) {
+    const key = dayKey(day, timeZone);
+    const [y, m, d] = parseDateOnly(key)!;
+    if (wt.days.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay())) {
+      const open = zonedToUtc(y, m, d, wt.startHour, 0, timeZone);
+      const close = zonedToUtc(y, m, d, wt.endHour, 0, timeZone);
+      total += Math.max(0, Math.min(to, close) - Math.max(from, open));
+    }
+    // Step to the next local midnight; +2h clears a 23- or 25-hour day.
+    day = startOfLocalDay(day + DAY + 2 * HOUR, timeZone);
+  }
+  return total;
+}
+
+/** Working time in plain words: "2 working days 3h", "5h 30m", "0h". Sign is dropped. */
+export function formatWorking(ms: number, dayMs: number): string {
+  const abs = Math.abs(ms);
+  if (dayMs <= 0) return formatDuration(abs);
+  const days = Math.floor(abs / dayMs + 1e-9);
+  const rest = abs - days * dayMs;
+  const restText = Math.round(rest / MINUTE) > 0 ? formatDuration(rest) : '';
+  if (!days) return restText || '0h';
+  return `${days} working day${days === 1 ? '' : 's'}${restText ? ` ${restText}` : ''}`;
 }

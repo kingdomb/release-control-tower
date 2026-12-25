@@ -1,4 +1,4 @@
-import { formatDuration, formatRange } from '../domain/time';
+import { formatRange } from '../domain/time';
 import type { Id } from '../domain/types';
 import type { MilestonePlan, MilestoneStatus } from '../engine/milestones';
 import { MILESTONE_STATUS } from '../views/model';
@@ -42,7 +42,7 @@ export function PlanSteps({ plan, timeZone, title, currentId, onOpenRelease, onU
               Scheduled
             </th>
             <th scope="col" className="py-1 pr-2 font-semibold">
-              Spare time
+              Spare time{plan.clock === 'working' ? ' (working hours)' : ''}
             </th>
             {onUnassign && <th scope="col" className="py-1 font-semibold" />}
           </tr>
@@ -76,7 +76,7 @@ export function PlanSteps({ plan, timeZone, title, currentId, onOpenRelease, onU
                 </td>
                 <td className="py-1.5 pr-2 tabular-nums">{formatRange(s.iv, timeZone)}</td>
                 <td className={`whitespace-nowrap py-1.5 pr-2 tabular-nums ${s.floatMs < 0 ? 'font-semibold text-alert' : s.critical ? 'font-semibold' : ''}`}>
-                  {s.floatMs < 0 ? `${formatDuration(s.floatMs)} too late` : formatDuration(s.floatMs)}
+                  {s.floatMs < 0 ? `${s.spare} too late` : s.spare}
                 </td>
                 {onUnassign && (
                   <td className="py-1 text-right">

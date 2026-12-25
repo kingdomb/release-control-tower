@@ -61,6 +61,23 @@ describe('folder layout', () => {
   });
 });
 
+describe('folders saved by an earlier version', () => {
+  it('load with default settings when they have no settings file', async () => {
+    // What version 0.2 wrote: no setup/settings.json, and no entry for it in the manifest.
+    const root = await saved();
+    root.dirs.get('setup')!.files.delete('settings.json');
+    const manifest = JSON.parse(root.files.get(MANIFEST)!) as Manifest;
+    delete manifest.files['setup/settings.json'];
+    const { seal, ...unsealed } = manifest;
+    void seal;
+    const text = JSON.stringify([unsealed.app, unsealed.format, unsealed.schema, unsealed.isDemo, unsealed.savedAt, unsealed.sealedBy, Object.keys(unsealed.files).sort().map((k) => [k, unsealed.files[k]])]);
+    root.files.set(MANIFEST, JSON.stringify({ ...unsealed, seal: await mine.sign(text) }));
+    const read = await readFolder(root, mine, emptyCache());
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.state.dataset.settings.workingTime.enabled).toBe(false);
+  });
+});
+
 describe('tamper detection', () => {
   it('refuses a folder with a hand-edited file, and names the file', async () => {
     const root = await saved();
