@@ -475,6 +475,14 @@ function Data({ ds, isDemo, storage, onLoadDemo, onClearAll }: Pick<Props, 'ds' 
               <code>backups</code> folder. Every file has a fingerprint: if one is changed outside the app, the app notices the next time it opens
               and will not load it until you decide what to do.
             </p>
+            {storage.sync && (
+              <p className="mt-2 max-w-prose">
+                <strong>Copy on GitHub:</strong>{' '}
+                {storage.sync.ok ? 'working.' : 'not working.'} Last run{' '}
+                {storage.sync.at ? new Date(storage.sync.at).toLocaleString() : 'at an unknown time'}
+                {storage.sync.message ? `: ${storage.sync.message}` : '.'}
+              </p>
+            )}
             <button type="button" className="btn mt-2" disabled={busy} onClick={() => run(() => storage.disconnect(current()))}>
               Stop using this folder
             </button>

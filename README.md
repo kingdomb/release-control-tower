@@ -147,7 +147,7 @@ FullCalendar's resource-timeline is a premium plugin whose free licences are GPL
 
 ## Run it
 
-Requires Node 20.19 or later.
+Requires **Node 20.19 or later** (`node --version` to check). With an older Node, `npm run dev`, `build`, `test` and `live:setup` stop straight away with a message saying so and how to fix it.
 
 ```bash
 npm ci

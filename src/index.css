@@ -382,3 +382,9 @@ details[open] > summary.disclosure::after {
 details > summary.disclosure:hover::after {
   background: var(--console);
 }
+
+/* Phone list: the date header stays at the top while its day scrolls. Release strips are
+   positioned elements, so without this they would slide over the header instead of under it. */
+.fc .fc-list-sticky .fc-list-day > * {
+  z-index: 3;
+}

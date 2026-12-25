@@ -294,6 +294,38 @@ export async function latestBackup(root: Dir, sealer: Sealer | null): Promise<{ 
   return null;
 }
 
+/**
+ * How the last copy to GitHub went. The sync program (a separate, scheduled job) leaves this
+ * note in the data folder so the app can warn when that job is failing or has stopped running.
+ * Null when the folder is not copied to GitHub at all.
+ */
+export interface SyncStatus {
+  ok: boolean;
+  /** When the sync last ran; null if the note does not say. */
+  at: number | null;
+  message: string;
+}
+export const SYNC_STATUS = '.sync-status.json';
+/** A copy that has not run for this long is reported, even if its last run succeeded. */
+export const SYNC_STALE_MS = 3 * 24 * 60 * 60 * 1000;
+
+export async function readSyncStatus(root: Dir): Promise<SyncStatus | null> {
+  const note = parseJson(await root.read(SYNC_STATUS)) as { ok?: unknown; at?: unknown; message?: unknown } | undefined;
+  if (!note || typeof note !== 'object' || typeof note.ok !== 'boolean') return null;
+  const at = typeof note.at === 'string' ? Date.parse(note.at) : NaN;
+  return { ok: note.ok, at: Number.isNaN(at) ? null : at, message: typeof note.message === 'string' ? note.message : '' };
+}
+
+/** What, if anything, a person needs to be told about the copy to GitHub. */
+export function syncWarning(status: SyncStatus | null, now: number): string | null {
+  if (!status) return null;
+  if (!status.ok) return status.message || 'The last copy to GitHub failed.';
+  if (status.at !== null && now - status.at > SYNC_STALE_MS) {
+    return `The copy to GitHub has not run for ${Math.floor((now - status.at) / (24 * 60 * 60 * 1000))} days. The computer may have been off, or the scheduled job may have stopped.`;
+  }
+  return null;
+}
+
 /** A folder held in memory, for tests. */
 export function memoryDir(name = 'memory'): Dir & { files: Map<string, string>; dirs: Map<string, ReturnType<typeof memoryDir>> } {
   const files = new Map<string, string>();

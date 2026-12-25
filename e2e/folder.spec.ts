@@ -130,6 +130,22 @@ test('live data kept in a folder: saved in sub-folders, reopened, and protected 
   await open(page);
   await expect(page.locator('.fc-daygrid-event', { hasText: 'Orders API 3.0' })).toBeVisible();
 
+  // The scheduled copy to GitHub is a separate job. If it leaves a note that it failed, the app says so.
+  await expect(page.locator('[data-sync-warning]')).toHaveCount(0);
+  await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('plans');
+    const w = await (await dir.getFileHandle('.sync-status.json', { create: true })).createWritable();
+    await w.write(JSON.stringify({ ok: false, at: '2026-10-07T11:00:00.000Z', message: 'Node.js was not found on this computer. Install Node.js 20.19 or later.' }));
+    await w.close();
+  });
+  await open(page);
+  const warning = page.locator('[data-sync-warning]');
+  await expect(warning).toContainText('The copy to GitHub is not working.');
+  await expect(warning).toContainText('Node.js was not found on this computer.');
+  await expect(warning).toContainText('Your data here is safe');
+  await expect(page.locator('.fc-daygrid-event', { hasText: 'Orders API 3.0' })).toBeVisible();
+  await page.screenshot({ path: 'qa-output/sync-warning.png' });
+
   // Going back to browser storage takes the data along.
   await header(page, 'Set up');
   await page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Your data' }).click();

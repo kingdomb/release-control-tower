@@ -157,3 +157,32 @@ test('layout QA across 14 viewport widths', async ({ browser }) => {
   if (allProblems.length) console.log(allProblems.join('\n'));
   expect(allProblems).toEqual([]);
 });
+
+test('phone list: releases scroll under the sticky date header, not over it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await open(page);
+  // A day with at least two releases, so one can be scrolled up behind the header.
+  const covered = await page.evaluate(async () => {
+    const days = [...document.querySelectorAll<HTMLElement>('.fc-list-day')];
+    const day = days.find((d) => {
+      const second = d.nextElementSibling?.nextElementSibling;
+      return !!second && second.classList.contains('fc-list-event');
+    })!;
+    const secondRow = day.nextElementSibling!.nextElementSibling as HTMLElement;
+    // Scroll until the day's second release sits right at the top of the list's scroll area.
+    const scroller = [day.closest('.fc-scroller') as HTMLElement, document.scrollingElement as HTMLElement].find((el) => el && el.scrollHeight > el.clientHeight + 4)!;
+    const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+    scroller.scrollTop += secondRow.getBoundingClientRect().top - top - 6;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const header = day.querySelector<HTMLElement>('th, td')!.getBoundingClientRect();
+    const strip = secondRow.querySelector<HTMLElement>('.strip')!.getBoundingClientRect();
+    const overlap = strip.top < header.bottom - 2 && strip.bottom > header.top + 2;
+    // Sample the point where the strip and the header overlap: the header must be what is on top.
+    const x = strip.left + Math.min(40, strip.width / 2);
+    const y = Math.max(header.top, strip.top) + 3;
+    const topmost = document.elementFromPoint(x, y);
+    return { overlap, headerOnTop: !!topmost?.closest('.fc-list-day') };
+  });
+  expect(covered.overlap, 'the test scrolled a release up behind the header').toBe(true);
+  expect(covered.headerOnTop).toBe(true);
+});

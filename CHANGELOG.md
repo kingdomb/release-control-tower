@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-25
+
+Problems now announce themselves, and a phone layout fix.
+
+### Fixed
+- Phone list view: a release scrolled over the sticky date header instead of under it.
+
+### Added
+- **Node.js checks that explain themselves.** `npm run dev`, `build`, `test` and `live:setup` stop
+  at once on a Node.js older than 20.19 with the version found, where it is, and the commands to
+  fix it. The live start command does the same when Node.js is missing.
+- **A failing GitHub copy shows up in the app.** The scheduled sync leaves a note in the data
+  folder; the app shows a yellow bar with the reason when the last copy failed, or when it has
+  not run for three days.
+- Start, sync and update commands find Node.js each time they run, so a Node.js update does not
+  break the daily schedule.
+- `docs/LIVE-INSTANCE.md`: a Node.js section and a table of every message with its cause and fix.
+
 ## [0.2.0] - 2026-12-25
 
 Milestones and the critical path, DORA metrics from your own releases, everything needed to run a
@@ -108,6 +126,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.2.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.1.0
