@@ -3,13 +3,13 @@ import { drag, open, seed } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test('seed data shows exactly the eight planted conflicts, one panel entry each', async ({ page }) => {
+test('seed data shows exactly the nine planted conflicts, one panel entry each', async ({ page }) => {
   await open(page);
   await expect(page.getByRole('status').filter({ hasText: 'Synthetic demo data' })).toBeVisible();
   const panel = page.getByRole('complementary', { name: 'Conflict panel' });
-  await expect(panel.getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
   const items = panel.locator('ol > li');
-  await expect(items).toHaveCount(8);
+  await expect(items).toHaveCount(9);
   const rules = await items.locator('span.text-sm.font-semibold').allInnerTexts();
   expect(rules.sort()).toEqual(
     [
@@ -21,6 +21,7 @@ test('seed data shows exactly the eight planted conflicts, one panel entry each'
       'Incomplete change request',
       'Time overlap',
       'Time overlap',
+      'UAT not signed off',
     ].sort(),
   );
 });
@@ -45,14 +46,14 @@ test('dragging a release into the blackout raises a guardrail conflict at once a
   await expect(whatIf).toContainText('1 new');
   await expect(whatIf).toContainText('Quarter-end financial close');
   const panel = page.getByRole('complementary', { name: 'Conflict panel' });
-  await expect(panel.getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(10\)/ })).toBeVisible();
   const entry = panel.locator('ol > li', { hasText: target.title });
   await expect(entry.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
   await page.screenshot({ path: 'qa-output/whatif-blackout.png' });
 
   // Apply the first alternative: the guardrail conflict goes away again.
   await entry.getByRole('button', { name: /^Move to / }).first().click();
-  await expect(panel.getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
   await page.getByRole('button', { name: 'Keep change' }).click();
   await expect(page.getByText(/Last change: Move/)).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).last().click();
@@ -114,7 +115,7 @@ test('regular view and integrated view share data and stay consistent', async ({
   await expect(panel.getByRole('heading', { name: /Conflicts \(0\)/ })).toBeVisible();
   await page.getByRole('button', { name: 'Regular calendar' }).click();
   await expect(page.getByLabel('Team')).toHaveValue('');
-  await expect(panel.getByRole('heading', { name: /Conflicts \(7\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
 });
 
 test('the release drawer edits the RFC and shows completeness warnings', async ({ page }) => {
@@ -130,7 +131,7 @@ test('the release drawer edits the RFC and shows completeness warnings', async (
   await expect(dialog.getByText(/resolves/)).toContainText('1');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(panel.getByRole('heading', { name: /Conflicts \(7\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
 });
 
 test('ITIL change-class badge explains itself on focus', async ({ page }) => {

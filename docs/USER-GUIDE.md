@@ -49,7 +49,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 
 ## The screen
 
-- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, Set up, User guide. On smaller screens these are inside the menu button.
+- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, UAT, Set up, User guide. On smaller screens these are inside the menu button.
 - **Toolbar.** Add a release, choose a view, filter to one team, and choose a milestone to show its path.
 - **Calendar.** The main area. Each release is a strip.
 - **Conflict panel.** The right-hand column. On a small screen, select the conflict count to open it.
@@ -79,7 +79,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 
 **Regular calendar** filters every view to one team (and, if you like, one product). It is the same data, so the two never disagree. Select it again to go back to all teams.
 
-## The five rules
+## The six checks
 
 | Rule | The app warns when |
 | --- | --- |
@@ -88,6 +88,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 | Guardrail violation | A release falls inside a blackout or freeze. Or a Normal change to Production is not completely inside a maintenance window. (The second part only applies once you have at least one maintenance window; with none set up, it is switched off.) |
 | Dependency order | A release is scheduled before the release it waits for has finished. Also raised when releases wait on each other in a circle. |
 | Incomplete change request | A Normal or Emergency change has no rollback plan or no test plan. |
+| UAT not signed off | A Normal change to Production has no user acceptance testing signed off. This one is a warning at the lowest severity. See User acceptance testing below. |
 
 Times that only touch do not clash. A release that finishes at 14:00 does not overlap one that begins at 14:00.
 
@@ -315,9 +316,61 @@ A deployment belongs to the product of its release, and so to that product's tea
 - **Four tiles.** Each shows the tracked figure, the baseline, and whether the change is better or worse and by how much.
 - **A bar graph,** one bar per week. Choose the metric with the buttons above it. Blue bars are tracked weeks; grey bars are baseline weeks when the baseline comes from history. The dashed line is the baseline. Hover a bar for its exact figure.
 - **Pie charts:** how deployments turned out. Succeeded, failed but restored within four hours, or failed and took longer.
+- **Save as PDF** opens the print window; choose "Save as PDF" as the printer. The PDF is a report: the date and what it covers, the tiles, all four bar graphs, the pies and the tables.
+- **Export to Excel** downloads a formatted workbook with five sheets: Summary, By team, By product, Week by week, and Deployments. Better is shaded green and worse red, with the word in the cell as well. Numbers are real numbers, so you can sort, filter and chart them.
 - **A table** of every weekly figure. It is folded away at the bottom of the page: select **Weekly figures as a table** (or its **Show** button) to open it.
 
 In the demo, the deployment history is invented: 12 baseline weeks and 12 tracked weeks. Going live removes it.
+
+## User acceptance testing (UAT)
+
+Before a change goes to Production, real users check that the things they do still work. Each thing they check is a **user journey**, such as "Place an order". This part of the app is your working checklist for collecting those results. The official record stays in your organisation's own system, such as ServiceNow.
+
+### The warning
+
+UAT is expected for every **Normal change to Production** that has not yet run. Until it is signed off, the release shows **UAT not signed off** in the conflict panel and on the CAB agenda.
+
+It is a warning. It is the lowest severity, it says so in its text, and it never stops you scheduling or keeping a release. (Nothing in this app stops a release.) It goes away when you sign off, or when you tick **This release does not need UAT**.
+
+| What it says | Meaning |
+| --- | --- |
+| Nothing recorded | No journeys have been added yet. |
+| Still to run | Some journeys are blocked or not run. |
+| Failed | At least one journey failed. This raises the warning to medium. |
+| Passed, not signed off | Every journey passed, but nobody has signed off. |
+| Signed off | Someone has accepted the results. The warning is gone. |
+
+A sign-off is an acceptance. If you sign off with a failure still on record, the app takes your word for it.
+
+### Recording UAT on a release
+
+Open the release and find **User acceptance testing (UAT)**.
+
+1. Select **Add a journey** and type what the user does. Or use **Copy the journey list from** to take the list from another release.
+2. For each journey fill in the tester, the result (Pass, Fail, Blocked, Not run), the date, a reference such as the ServiceNow number, and any notes.
+3. When the results are in, fill in **Signed off by** and the date.
+4. Preview and save.
+
+### The UAT round page
+
+Select **UAT** in the header. A round is a batch of releases going out together. Choose the round at the top: every release with UAT, the releases going out in one week, or the releases for one milestone.
+
+- **Four totals:** releases signed off, journeys passed, failed, and still to run.
+- **Each release** with its journeys. Change a result straight from the list.
+- **Results still owed:** every journey that has not passed, grouped by tester, so you can see who to chase.
+
+### Getting results in, three ways
+
+- **By email or in conversation:** type them in, on the UAT page or in the release details.
+- **In a spreadsheet:** select **Download form for testers**. It is an Excel file listing every journey in the round, with a drop-down for the result. Send it out. When it comes back, select **Import results** and choose the file. Only rows that changed are counted.
+- **From your organisation's system:** export the records as CSV or Excel and select **Import results**. The app recognises common column names (Number, Short description, State, Assigned to, Parent) and common words for results (Closed Complete is a pass, Closed Incomplete is a fail, Work in progress is not run).
+
+How a row is matched: by its Journey ID if it has one; otherwise by the journey's name, with the release if the name is used more than once. A row that names a release in your schedule and a journey you had not listed adds that journey. Any row that cannot be used is listed with its row number and the reason; the rest are still applied.
+
+### Getting a summary out
+
+- **Export summary to Excel:** three sheets. Summary has one row per release with its status and counts. Journeys lists every journey and result. To chase lists what is still owed, by tester. Attach it to the official record.
+- **Save as PDF:** the round as a printable report.
 
 ## Bringing in your own schedule
 
@@ -399,6 +452,24 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **Shared systems are not part of the critical path.** If two releases touch related systems but neither waits for the other, the ripple effect lists them, but the milestone sums ignore them.
 - **"Tight" is fixed at less than one day** (one working day when working time is on). You cannot change that threshold.
 - **A milestone with a circular dependency cannot be calculated** until the circle is removed.
+
+### User acceptance testing
+
+- **The app cannot send the form or collect replies.** It has no server and no email. You send the file and you import what comes back.
+- **It does not connect to ServiceNow or any other system.** Results come in by typing or by a file you export yourself, and the summary goes out as a file you attach yourself.
+- **Only Normal changes to Production are expected to have UAT.** Standard and Emergency changes, and releases to Dev or Staging/UAT, are not flagged. You can still record journeys on them.
+- **A sign-off is a name and a date you type.** The app does not check who typed it.
+- **Importing matches by Journey ID or by name.** If two journeys share a name and the row does not say which release, the row is rejected and tells you so.
+- **An imported date must look like 2026-03-10.** Other date styles are left out of that row rather than guessed.
+- **A journey belongs to one release.** To check the same journey for two releases, add it to both (the copy list does this).
+- **UAT results do not affect spare time, milestones or the DORA metrics.**
+
+### Reports
+
+- **Save as PDF uses your browser's print window.** The file name, paper size and margins are whatever you choose there.
+- **The Excel files are snapshots.** They do not update when the schedule changes; export again.
+- **The first Excel export or import takes a moment.** The part of the app that reads and writes Excel files is loaded only when you first use it.
+- **Charts are in the PDF, not in the Excel file.** The workbook has the numbers behind them.
 
 ### DORA metrics
 

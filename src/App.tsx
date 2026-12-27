@@ -11,6 +11,7 @@ import { MilestonesDialog } from './components/MilestonesDialog';
 import { NewReleaseDialog } from './components/NewReleaseDialog';
 import { ReleaseDrawer } from './components/ReleaseDrawer';
 import { SetupDialog } from './components/SetupDialog';
+import { UatView } from './components/UatView';
 import { MilestonePathControl, ScopeControls, ViewSwitcher, type ViewMode } from './components/Toolbar';
 import { useOverlay } from './components/useOverlay';
 import { WhatIfBar } from './components/WhatIfBar';
@@ -82,6 +83,7 @@ export default function App() {
   const [cabOpen, setCabOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [doraOpen, setDoraOpen] = useState(false);
+  const [uatOpen, setUatOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlay(panelOpen, () => setPanelOpen(false), panelRef);
@@ -149,12 +151,29 @@ export default function App() {
     { id: 'cab', label: 'CAB agenda', onClick: () => setCabOpen(true), disabled: !committed.releases.length },
     { id: 'milestones', label: 'Milestones', onClick: () => setDialog('milestones') },
     { id: 'dora', label: 'DORA metrics', onClick: () => setDoraOpen(true) },
+    { id: 'uat', label: 'UAT', onClick: () => setUatOpen(true) },
     { id: 'setup', label: 'Set up', onClick: () => setDialog('setup') },
     { id: 'guide', label: 'User guide', onClick: () => setGuideOpen(true) },
   ];
 
   if (!store.loaded) {
     return <p className="p-6 text-sm text-ink-soft">Loading schedule…</p>;
+  }
+
+  if (uatOpen) {
+    return (
+      <UatView
+        ds={committed}
+        timeZone={tz}
+        isDemo={store.isDemo}
+        onCommit={store.commit}
+        onOpenRelease={(id) => {
+          setUatOpen(false);
+          onSelect(id);
+        }}
+        onClose={() => setUatOpen(false)}
+      />
+    );
   }
 
   if (doraOpen) {

@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-27
+
+Reports you can hand to someone, and UAT tracking.
+
+### Added
+- **DORA report as PDF.** Save as PDF produces a report with the date and what it covers, the
+  tiles, all four weekly bar graphs, the pies and the tables.
+- **DORA export to Excel.** A formatted workbook: Summary, By team, By product, Week by week and
+  Deployments, with colour-coded verdicts, real numbers, frozen headers and filters.
+- **User acceptance testing.** Journeys per release with tester, result, date, reference and
+  notes; sign-off; a UAT page that batches the releases going out together (all, one week, or one
+  milestone) with totals and a list of results still owed by tester.
+- **UAT in and out.** An Excel form for testers with a drop-down for the result, read back in with
+  Import results; CSV and Excel exports from other systems are read too, recognising common column
+  names and status words; a three-sheet Excel summary and a PDF to attach to the official record.
+- **A sixth check, UAT not signed off.** A Normal change to Production without signed-off UAT gets
+  a warning at the lowest severity (medium if a journey failed). It never stops a release, and
+  clears on sign-off or when the release is marked as not needing UAT. Shown on the CAB agenda.
+- Demo data: UAT for every Normal production change, signed off, with one gap planted (nine
+  planted conflicts, was eight).
+
+### Changed
+- Stored data is schema version 5 (UAT journeys and sign-off). Earlier schedules and data folders
+  upgrade on load; data folders gain a `uat` sub-folder.
+- Adds the `exceljs` library, loaded only when an Excel file is written or read.
+
+### Fixed
+- The live start command now says what it did and prints the address to open, including when the
+  app is already running.
+
 ## [0.3.0] - 2026-12-25
 
 Five things that got in the way of daily use.
@@ -149,6 +179,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.4.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.4.0
 [0.3.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.3.0
 [0.2.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.2.0

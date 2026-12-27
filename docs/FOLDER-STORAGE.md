@@ -11,9 +11,10 @@ your-folder/
   manifest.json      what was saved, a fingerprint of every file, and a seal
   READ-ME.txt        a note asking people not to edit the folder by hand
   schedule/          releases.json, dependencies.json, change-requests.json
-  setup/             teams.json, products.json, environments.json, config-items.json
+  setup/             teams.json, products.json, environments.json, config-items.json, settings.json
   guardrails/        windows.json, bookings.json
   milestones/        milestones.json
+  uat/               journeys.json
   dora/              deployments.json, settings.json
   backups/           one full copy per day (YYYY-MM-DD.json), newest 14 kept
 ```

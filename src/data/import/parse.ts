@@ -135,13 +135,19 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
     if (!ok) errors.push(`Dependency ${d.releaseId} → ${d.dependsOnReleaseId} refers to a missing release.`);
     return ok;
   });
+  const results = ['pass', 'fail', 'blocked', 'not-run'];
+  const uatJourneys = ds.uatJourneys.filter((j, i) => {
+    const ok = !!j && typeof j === 'object' && !!j.id && !!j.name && ids.has(j.releaseId) && results.includes(j.result);
+    if (!ok) errors.push(`uatJourneys[${i}] ("${j?.id ?? '?'}") needs an id, a name, a release in the file, and a result of pass, fail, blocked or not-run.`);
+    return ok;
+  });
   return {
     kind: 'dataset',
     dataset: { ...ds, releases, windows, dependencies, milestones, deployments: deployments.map((d) => {
         // A product that no longer exists is dropped from the record; the deployment itself still counts.
         if (d.productId && !products.has(d.productId)) delete d.productId;
         return d;
-      }), dora, settings, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
+      }), dora, settings, uatJourneys, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
     errors,
   };
 }

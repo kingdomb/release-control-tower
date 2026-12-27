@@ -60,6 +60,27 @@ export interface Release extends Timed {
   failed?: boolean;
   /** When service was restored after that failure. */
   restoredAt?: string;
+  /** Who accepted the user acceptance testing, and the date (YYYY-MM-DD). */
+  uatSignedOffBy?: string;
+  uatSignedOffOn?: string;
+  /** This release does not need user acceptance testing, so its absence is not flagged. */
+  uatNotNeeded?: boolean;
+}
+
+export type UatResult = 'pass' | 'fail' | 'blocked' | 'not-run';
+
+/** One user journey checked in user acceptance testing for a release. */
+export interface UatJourney {
+  id: Id;
+  releaseId: Id;
+  name: string;
+  tester: string;
+  result: UatResult;
+  /** YYYY-MM-DD. */
+  testedOn?: string;
+  /** Where the evidence is, for example a ServiceNow record number. */
+  reference?: string;
+  notes?: string;
 }
 
 /**
@@ -163,7 +184,8 @@ export type RuleId =
   | 'environment-double-booking'
   | 'guardrail'
   | 'dependency-order'
-  | 'completeness';
+  | 'completeness'
+  | 'uat-signoff';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -215,6 +237,7 @@ export interface Dataset {
   deployments: Deployment[];
   dora: DoraSettings;
   settings: Settings;
+  uatJourneys: UatJourney[];
 }
 
 export const emptyDataset = (): Dataset => ({
@@ -231,4 +254,5 @@ export const emptyDataset = (): Dataset => ({
   deployments: [],
   dora: { trackingStart: null, baseline: null },
   settings: defaultSettings(),
+  uatJourneys: [],
 });

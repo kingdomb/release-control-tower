@@ -4,7 +4,8 @@ import { evaluate } from '../../engine/evaluate';
 import { milestonePlans, usableFloat } from '../../engine/milestones';
 import { rippleEffect } from '../../engine/ripple';
 import { remainingTimedConflicts } from '../../engine/__tests__/fixtures';
-import { generateSeed, MILESTONES, mondayOf, PLANTED } from './generate';
+import { uatStatus } from '../uat';
+import { generateSeed, MILESTONES, mondayOf, PLANTED, UAT_GAP } from './generate';
 
 const ANCHORS = ['2026-03-09', '2026-10-05', '2026-12-21', '2027-06-14'];
 const ZONES = ['UTC', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Pacific/Auckland'];
@@ -21,6 +22,7 @@ const EXPECTED = [
   'guardrail:rel-p6-payments-prod',
   'time-overlap:rel-p1-checkout-dev,rel-p1-checkout-stg',
   'time-overlap:rel-p2-billing-stg,rel-p2-portal-dev',
+  'uat-signoff:rel-m1-payments-prod',
 ];
 
 describe('seed data', () => {
@@ -52,7 +54,7 @@ describe('seed data', () => {
   });
 
   it.each(ANCHORS.flatMap((a) => ZONES.map((z) => [a, z] as const)))(
-    'anchor %s, time zone %s: exactly the eight planted conflicts, each tied to its rule',
+    'anchor %s, time zone %s: exactly the nine planted conflicts, each tied to its rule',
     (anchor, timeZone) => {
       const seeded = generateSeed({ anchor: new Date(`${anchor}T00:00:00Z`) });
       const conflicts = evaluate(seeded, { timeZone, withSuggestions: false });
@@ -60,7 +62,7 @@ describe('seed data', () => {
     },
   );
 
-  it('documents the same eight conflicts it plants', () => {
+  it('documents the same nine conflicts it plants', () => {
     expect(PLANTED.map(signature).sort()).toEqual(EXPECTED);
   });
 
@@ -85,9 +87,9 @@ describe('seed data', () => {
 
   it('covers every rule at least once', () => {
     expect(new Set(PLANTED.map((p) => p.rule))).toEqual(
-      new Set(['time-overlap', 'environment-double-booking', 'guardrail', 'dependency-order', 'completeness']),
+      new Set(['time-overlap', 'environment-double-booking', 'guardrail', 'dependency-order', 'completeness', 'uat-signoff']),
     );
-    expect(PLANTED).toHaveLength(8);
+    expect(PLANTED).toHaveLength(9);
   });
 
   it('ties planted conflicts to the expected windows and bookings', () => {
@@ -105,7 +107,8 @@ describe('seed data', () => {
       for (const c of conflicts) {
         expect(c.suggestions.length).toBeGreaterThanOrEqual(1);
         expect(c.suggestions.length).toBeLessThanOrEqual(3);
-        if (c.rule !== 'completeness') expect(c.suggestions.some((s) => s.kind === 'reschedule')).toBe(true);
+        // Missing paperwork and missing UAT sign-off are fixed by doing something, not by moving the release.
+        if (c.rule !== 'completeness' && c.rule !== 'uat-signoff') expect(c.suggestions.some((s) => s.kind === 'reschedule')).toBe(true);
         for (const sug of c.suggestions) {
           if (sug.kind !== 'reschedule') continue;
           expect(await remainingTimedConflicts(ds, sug.releaseId, sug.startAt, sug.endAt, { timeZone })).toEqual([]);
@@ -148,6 +151,19 @@ describe('seed data', () => {
     expect(plans[2]!.slackMs).toBe(-22 * 3_600_000);
   });
 
+  it('gives every Normal change to Production signed-off UAT, except the one planted gap', () => {
+    const prod = ds.releases.filter((r) => r.changeClass === 'normal' && r.environmentId === 'env-prod');
+    expect(prod.length).toBeGreaterThanOrEqual(5);
+    for (const r of prod) {
+      const s = uatStatus(ds, r);
+      expect(s.journeys).toHaveLength(3);
+      expect(s.state, r.id).toBe(r.id === UAT_GAP ? 'failed' : 'signed-off');
+    }
+    expect(uatStatus(ds, ds.releases.find((r) => r.id === UAT_GAP)!).counts).toEqual({ pass: 1, fail: 1, blocked: 0, 'not-run': 1 });
+    // Nothing else has journeys.
+    expect(new Set(ds.uatJourneys.map((j) => j.releaseId)).size).toBe(prod.length);
+  });
+
   it('includes an all-day release', () => {
     expect(ds.releases.filter((r) => r.allDay).map((r) => r.id)).toEqual(['rel-allday-observability']);
   });
@@ -163,6 +179,8 @@ describe('seed data', () => {
       ...ds.windows.map((x) => x.name),
       ...ds.bookings.flatMap((x) => [x.title, x.owner]),
       ...ds.milestones.map((x) => x.name),
+      ...ds.uatJourneys.flatMap((x) => [x.name, x.tester, ...(x.notes ? [x.notes] : [])]),
+      ...ds.releases.flatMap((x) => (x.uatSignedOffBy ? [x.uatSignedOffBy] : [])),
     ];
     expect([...new Set(names)].sort()).toEqual(
       [
@@ -185,6 +203,9 @@ describe('seed data', () => {
         'Seasonal sale launch', 'Regression test cycle', 'QA Guild', 'Load test', 'Business UAT sign-off', 'Product',
         // milestones
         'Checkout relaunch go-live', 'Mobile app marketing launch', 'Partner single sign-on launch',
+        // user acceptance testing: journeys, testers (roles, not people), and one note
+        'Sign in and view account', 'Place an order', 'Take a payment', 'Search and filter', 'Receive a notification', 'Refund an order',
+        'Product owner', 'Support lead', 'Finance analyst', 'Card payment declined on the retry step.',
       ].filter((v, i, a) => a.indexOf(v) === i).sort(),
     );
 

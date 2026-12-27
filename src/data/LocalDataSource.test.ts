@@ -37,6 +37,14 @@ describe('stored data migration', () => {
     expect(out.dataset.settings).toEqual({ workingTime: { enabled: false, days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17 } });
   });
 
+  it('gives a version 4 schedule an empty UAT list', () => {
+    const { uatJourneys, ...dataset } = emptyDataset();
+    void uatJourneys;
+    const out = migrate({ version: 4, dataset, isDemo: false })!;
+    expect(out.version).toBe(SCHEMA_VERSION);
+    expect(out.dataset.uatJourneys).toEqual([]);
+  });
+
   it('drops version 1 demo data so the current demo is generated', () => {
     expect(migrate(v1(true))).toBeNull();
   });

@@ -1,5 +1,6 @@
 import { DAY, overlaps, toInterval, type Interval } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Release } from '../domain/types';
+import { needsUat, uatStatus, uatSummary } from '../data/uat';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, type MilestonePlan } from '../engine/milestones';
 
@@ -16,12 +17,14 @@ export interface AgendaChange {
   conflictCount: number;
   /** Milestones this change is needed for, with its spare time for each. */
   milestones: { name: string; floatMs: number; spare: string; critical: boolean }[];
+  /** Where its user acceptance testing stands; null when UAT does not apply and nothing is recorded. */
+  uat: { text: string; ok: boolean } | null;
 }
 
 export interface OpenRisk {
   releaseId: string;
   title: string;
-  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict' | 'milestone';
+  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict' | 'milestone' | 'uat';
   text: string;
 }
 
@@ -48,6 +51,12 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
   const byRelease = plansByRelease(plans);
   const milestones = plans.filter((p) => (p.dueAt >= week.start && p.dueAt < week.end) || p.steps.some((s) => ids.has(s.releaseId)));
 
+  const uatOf = (r: Release): AgendaChange['uat'] => {
+    const s = uatStatus(ds, r);
+    if (s.state === 'not-needed' && !r.uatNotNeeded) return null;
+    return { text: uatSummary(s, r), ok: s.state === 'signed-off' || s.state === 'not-needed' };
+  };
+
   const toChange = (r: Release): AgendaChange => {
     const product = ds.products.find((p) => p.id === r.productId);
     const cr = ds.changeRequests.find((c) => c.releaseId === r.id);
@@ -59,6 +68,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
       impactRisk: cr?.impactRisk ?? '',
       missing: r.changeClass === 'standard' ? [] : missingPlans(cr),
       conflictCount: weekConflicts.filter((c) => c.releaseIds.includes(r.id)).length,
+      uat: uatOf(r),
       milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, spare: step.spare, critical: step.critical })),
     };
   };
@@ -72,6 +82,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
     if (r.changeClass === 'emergency') {
       risks.push({ releaseId: r.id, title: r.title, kind: 'emergency-review', text: 'Emergency change: confirm ECAB approval and post-implementation review.' });
     }
+    if (needsUat(ds, r) && c.uat && !c.uat.ok) risks.push({ releaseId: r.id, title: r.title, kind: 'uat', text: `UAT: ${c.uat.text}.` });
     if (/^(medium|high)/i.test(c.impactRisk)) risks.push({ releaseId: r.id, title: r.title, kind: 'stated-risk', text: c.impactRisk });
   }
   for (const c of weekConflicts.filter((x) => x.severity === 'critical' || x.severity === 'high')) {

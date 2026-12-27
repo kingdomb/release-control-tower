@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeRelease } from '../data/edit';
+import { needsUat, newJourney, UAT_LABEL, UAT_RESULTS, uatStatus, uatSummary } from '../data/uat';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
 import { formatShort, isValidTimed, toInterval } from '../domain/time';
-import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus } from '../domain/types';
+import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus, UatJourney, UatResult } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, span, usableFloat } from '../engine/milestones';
 import type { Store } from '../state/useStore';
 import { planSummary, RULE_LABEL } from '../views/model';
 import { ChangeClassBadge } from './ChangeClassBadge';
 import { PlanSteps, StatusChip } from './MilestoneBits';
+import { UatChip } from './UatView';
 import { useOverlay } from './useOverlay';
 
 const RFC_FIELDS: { key: keyof Omit<ChangeRequest, 'releaseId'>; label: string; hint: string }[] = [
@@ -34,6 +36,8 @@ interface Form {
   cr: ChangeRequest;
   /** Releases this one waits for. */
   waitsFor: Id[];
+  /** Its user acceptance testing journeys. */
+  uat: UatJourney[];
 }
 
 function initialForm(ds: Dataset, id: Id): Form | null {
@@ -47,7 +51,7 @@ function initialForm(ds: Dataset, id: Id): Form | null {
     rollbackPlan: '',
     testPlan: '',
   };
-  return { release: { ...release }, cr: { ...cr }, waitsFor: ds.dependencies.filter((d) => d.releaseId === id).map((d) => d.dependsOnReleaseId) };
+  return { release: { ...release }, cr: { ...cr }, waitsFor: ds.dependencies.filter((d) => d.releaseId === id).map((d) => d.dependsOnReleaseId), uat: (ds.uatJourneys ?? []).filter((j) => j.releaseId === id).map((j) => ({ ...j })) };
 }
 
 function applyForm(ds: Dataset, f: Form): Dataset {
@@ -55,6 +59,20 @@ function applyForm(ds: Dataset, f: Form): Dataset {
   const release = { ...f.release };
   if (!release.milestoneId) delete release.milestoneId;
   if (!release.configItemIds?.length) delete release.configItemIds;
+  if (!release.uatSignedOffBy?.trim()) {
+    delete release.uatSignedOffBy;
+    delete release.uatSignedOffOn;
+  }
+  if (!release.uatSignedOffOn) delete release.uatSignedOffOn;
+  if (!release.uatNotNeeded) delete release.uatNotNeeded;
+  // A journey with no name is a row that was added and left empty.
+  const uat = f.uat.filter((j) => j.name.trim()).map((j) => {
+    const clean: UatJourney = { id: j.id, releaseId: j.releaseId, name: j.name.trim(), tester: j.tester.trim(), result: j.result };
+    if (j.testedOn) clean.testedOn = j.testedOn;
+    if (j.reference?.trim()) clean.reference = j.reference.trim();
+    if (j.notes?.trim()) clean.notes = j.notes.trim();
+    return clean;
+  });
   // How it went only means something once the release has run.
   if (release.status !== 'completed' || !release.workStartedAt) delete release.workStartedAt;
   if (release.status !== 'completed' || !release.failed) delete release.failed;
@@ -66,6 +84,7 @@ function applyForm(ds: Dataset, f: Form): Dataset {
       ...ds.dependencies.filter((d) => d.releaseId !== release.id),
       ...f.waitsFor.map((dependsOnReleaseId) => ({ releaseId: release.id, dependsOnReleaseId })),
     ],
+    uatJourneys: [...(ds.uatJourneys ?? []).filter((j) => j.releaseId !== release.id), ...uat],
     changeRequests: hasCr ? ds.changeRequests.map((c) => (c.releaseId === f.cr.releaseId ? f.cr : c)) : [...ds.changeRequests, f.cr],
   };
 }
@@ -121,6 +140,11 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
     store.commit(removeRelease(store.dataset, releaseId), `Delete "${r.title}"`);
     onClose();
   };
+  const setUat = (id: Id, patch: Partial<UatJourney>) => setForm({ ...form, uat: form.uat.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
+  // How UAT stands with what is typed in the form right now.
+  const uatNow = uatStatus({ ...ds, uatJourneys: form.uat.filter((j) => j.name.trim()) }, r);
+  const uatExpected = needsUat(ds, r);
+  const copyable = ds.releases.filter((x) => x.id !== releaseId && (ds.uatJourneys ?? []).some((j) => j.releaseId === x.id));
   const linkable = ds.releases
     .filter((x) => x.id !== releaseId && x.status !== 'cancelled' && !form.waitsFor.includes(x.id))
     .sort((a, b) => toInterval(a, tz).start - toInterval(b, tz).start);
@@ -336,6 +360,132 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
                 )}
               </>
             )}
+          </fieldset>
+
+          <fieldset className="space-y-3 text-sm">
+            <legend className="mb-2 font-cond text-lg font-semibold">User acceptance testing (UAT)</legend>
+            <p className="flex flex-wrap items-center gap-2">
+              <UatChip state={uatNow.state} />
+              <span>{uatSummary(uatNow, r)}</span>
+            </p>
+            <p className="text-xs text-ink-soft">
+              {uatExpected
+                ? 'UAT is expected for a Normal change to Production. Until it is signed off, this release carries a warning. The warning never stops the release.'
+                : 'UAT is expected only for Normal changes to Production that have not yet run. You can still record journeys here.'}
+            </p>
+            <label className="flex min-h-[44px] items-center gap-2">
+              <input type="checkbox" className="h-5 w-5" checked={!!r.uatNotNeeded} onChange={(e) => set({ uatNotNeeded: e.target.checked || undefined })} />
+              This release does not need UAT
+            </label>
+
+            {form.uat.length > 0 && (
+              <ul className="space-y-2" aria-label="UAT journeys">
+                {form.uat.map((j, i) => (
+                  <li key={j.id} className="grid gap-2 rounded border border-rule p-2 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`u-name-${j.id}`}>
+                        Journey {i + 1}
+                      </label>
+                      <input id={`u-name-${j.id}`} className="field" value={j.name} onChange={(e) => setUat(j.id, { name: e.target.value })} placeholder="What the user does, e.g. Place an order" />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`u-tester-${j.id}`}>
+                        Tester
+                      </label>
+                      <input id={`u-tester-${j.id}`} className="field" value={j.tester} onChange={(e) => setUat(j.id, { tester: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`u-result-${j.id}`}>
+                        Result
+                      </label>
+                      <select id={`u-result-${j.id}`} className="field" value={j.result} onChange={(e) => setUat(j.id, { result: e.target.value as UatResult })}>
+                        {UAT_RESULTS.map((x) => (
+                          <option key={x} value={x}>
+                            {UAT_LABEL[x]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`u-date-${j.id}`}>
+                        Tested on
+                      </label>
+                      <input id={`u-date-${j.id}`} type="date" className="field" value={j.testedOn ?? ''} onChange={(e) => setUat(j.id, { testedOn: e.target.value || undefined })} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`u-ref-${j.id}`}>
+                        Reference
+                      </label>
+                      <input id={`u-ref-${j.id}`} className="field" value={j.reference ?? ''} onChange={(e) => setUat(j.id, { reference: e.target.value })} placeholder="e.g. ServiceNow number" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`u-notes-${j.id}`}>
+                        Notes
+                      </label>
+                      <input id={`u-notes-${j.id}`} className="field" value={j.notes ?? ''} onChange={(e) => setUat(j.id, { notes: e.target.value })} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <button type="button" className="btn" aria-label={`Remove journey ${i + 1}${j.name ? `, ${j.name}` : ''}`} onClick={() => setForm({ ...form, uat: form.uat.filter((x) => x.id !== j.id) })}>
+                        Remove journey
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setForm({ ...form, uat: [...form.uat, newJourney(ds, releaseId, `journey ${form.uat.length + 1}`, form.uat.map((j) => j.id))].map((j, i, a) => (i === a.length - 1 ? { ...j, name: '' } : j)) })}
+              >
+                Add a journey
+              </button>
+              {copyable.length > 0 && (
+                <div className="min-w-[14rem] flex-1">
+                  <label className="label" htmlFor="u-copy">
+                    Copy the journey list from
+                  </label>
+                  <select
+                    id="u-copy"
+                    className="field"
+                    value=""
+                    onChange={(e) => {
+                      const taken = form.uat.map((j) => j.id);
+                      const have = new Set(form.uat.map((j) => j.name.toLowerCase()));
+                      const copied: UatJourney[] = [];
+                      for (const j of (ds.uatJourneys ?? []).filter((x) => x.releaseId === e.target.value && !have.has(x.name.toLowerCase()))) {
+                        const fresh = newJourney(ds, releaseId, j.name, [...taken, ...copied.map((c) => c.id)]);
+                        copied.push({ ...fresh, tester: j.tester });
+                      }
+                      setForm({ ...form, uat: [...form.uat, ...copied] });
+                    }}
+                  >
+                    <option value="">Choose a release…</option>
+                    {copyable.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="u-signed-by">
+                  Signed off by
+                </label>
+                <input id="u-signed-by" className="field" value={r.uatSignedOffBy ?? ''} onChange={(e) => set({ uatSignedOffBy: e.target.value })} placeholder="Name or role" />
+              </div>
+              <div>
+                <label className="label" htmlFor="u-signed-on">
+                  Signed off on
+                </label>
+                <input id="u-signed-on" type="date" className="field" value={r.uatSignedOffOn ?? ''} onChange={(e) => set({ uatSignedOffOn: e.target.value || undefined })} />
+              </div>
+            </div>
           </fieldset>
 
           <fieldset className="space-y-3">

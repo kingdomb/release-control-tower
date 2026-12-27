@@ -173,6 +173,7 @@ function ChangeTable({ title, items, tz, decision }: { title: string; items: Age
                         {m.floatMs < 0 ? `${m.spare} too late` : `${m.spare} spare`}
                       </div>
                     ))}
+                    {c.uat && <div className={c.uat.ok ? 'text-ink-soft' : 'font-semibold'}>UAT: {c.uat.text}</div>}
                     {c.conflictCount > 0 && (
                       <div className="font-semibold text-alert">
                         {c.conflictCount} conflict{c.conflictCount > 1 ? 's' : ''}
