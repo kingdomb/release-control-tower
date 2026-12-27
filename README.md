@@ -1,6 +1,6 @@
 # Release Control Tower
 
-An **integrated release calendar** that puts every team's releases on one timeline and flags problems before they happen: overlapping work on the same system, double-booked environments, changes inside blackout or freeze windows, releases scheduled before the work they depend on, and change requests with no rollback or test plan. It does not block anything. It flags the problem and suggests the next window that clears every rule.
+An **integrated release calendar** that puts every team's releases on one timeline and flags problems before they happen: overlapping work on the same system, double-booked environments, changes inside blackout or freeze windows, releases scheduled before the work they depend on, change requests with no rollback or test plan, and production changes whose user acceptance testing is not signed off. It does not block anything. It flags the problem and suggests the next window that clears every rule.
 
 Give it a **milestone** (a go-live date and the releases that must be finished for it) and it shows the **critical path**: which releases have no room to slip, how much spare time the others have, and how much of that spare time a freeze or blackout takes away.
 
@@ -39,6 +39,8 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | Spare time counted round the clock or in working hours only | Set up → Working time |
 | Keep live data in a local folder (no server): sub-folders by kind, daily backups, and fingerprints plus a seal so changes made outside the app are caught ([details](docs/FOLDER-STORAGE.md)) | Set up → Your data |
 | DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, for everything together, one team, or one product, with a comparison table, a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
+| DORA report as a PDF (all four charts) and as a formatted Excel workbook (summary, by team, by product, weekly, deployments; colour-coded) | DORA metrics → Save as PDF, Export to Excel |
+| UAT tracking: user journeys per release, a round page batching releases going out together, an Excel form for testers that is read back in, CSV/Excel import from other systems, and a summary to attach to the official record | UAT, release details |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |
@@ -50,9 +52,11 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 
 ![DORA metrics: four tiles, weekly bar graph, and outcome pie charts for baseline and tracked periods](docs/screenshots/dora.png)
 
-## The five rules
+![UAT round: totals, journeys per release with results, and results still owed](docs/screenshots/uat.png)
 
-All rules are pure functions in [`src/engine/`](src/engine), each with unit tests. Times are half-open ranges, so a release that ends at 14:00 does not clash with one that starts at 14:00. All-day items are resolved in the viewer's time zone, including on DST change days.
+## The six checks
+
+All checks are pure functions in [`src/engine/`](src/engine), each with unit tests. Times are half-open ranges, so a release that ends at 14:00 does not clash with one that starts at 14:00. All-day items are resolved in the viewer's time zone, including on DST change days.
 
 | # | Rule | Fires when | Severity |
 | --- | --- | --- | --- |
@@ -61,6 +65,7 @@ All rules are pure functions in [`src/engine/`](src/engine), each with unit test
 | 3 | Guardrail violation | A release overlaps a blackout or freeze in its scope; or a **Normal** change to production is not fully inside an approved maintenance window (back-to-back windows count as one) | Critical; Emergency changes medium (allowed with ECAB sign-off) |
 | 4 | Dependency order | A release starts before a release it depends on has finished; or releases wait on each other in a circle (reported once, with the link to remove) | High |
 | 5 | Completeness | A Normal or Emergency change has no rollback plan or no test plan | Normal high, Emergency medium |
+| 6 | UAT sign-off | A Normal change to Production has no user acceptance testing signed off | Low (a warning); medium if a journey failed |
 
 **Suggestions.** For rules 1–4 the engine searches forward in 30-minute steps (whole days for all-day items) for up to three slots, a day apart, that clear *every* time-based rule for that release, not just the one that fired. It never moves an upstream release past the releases that depend on it. Completeness conflicts get actions ("Add a rollback plan") because no time slot fixes them.
 
@@ -135,7 +140,7 @@ src/
   domain/        types, time handling (half-open ranges, IANA time zones, DST)
   engine/        five rules, ripple effect, slot finder, milestones + critical path, evaluate + diff  (pure, unit-tested)
   data/          DataSource interface, LocalDataSource, folder storage (fingerprints, seal, backups), seed generator, CSV/JSON import
-  export/        .ics feed, CAB agenda model
+  export/        .ics feed, CAB agenda model, Excel workbooks (DORA, UAT)
   dora/          the four DORA metrics and the report built from completed releases (pure, unit-tested); demo history
   state/         store: committed data, what-if draft, undo history
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes

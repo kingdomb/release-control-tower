@@ -51,6 +51,7 @@ export const RULE_LABEL: Record<RuleId, string> = {
   guardrail: 'Guardrail violation',
   'dependency-order': 'Dependency order',
   completeness: 'Incomplete change request',
+  'uat-signoff': 'UAT not signed off',
 };
 
 export const WINDOW_LABEL: Record<Window['kind'], string> = {

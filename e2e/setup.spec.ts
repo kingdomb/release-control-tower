@@ -35,6 +35,8 @@ test('repeating windows: one form makes a weekly series that can be changed or r
   const drawer = page.getByRole('dialog');
   await drawer.getByLabel(/Rollback plan/).fill('Redeploy 2.3.');
   await drawer.getByLabel(/Test plan/).fill('Smoke tests.');
+  // This test is about windows; UAT has its own.
+  await drawer.getByLabel('This release does not need UAT').check();
   await drawer.getByRole('button', { name: 'Preview impact' }).click();
   await drawer.getByRole('button', { name: 'Save changes' }).click();
   await expect(panel(page).getByRole('heading', { name: /Conflicts \(0\)/ })).toBeVisible();
@@ -113,7 +115,7 @@ test('bookings can be changed; teams and products renamed and moved', async ({ p
 
   // The new names are used everywhere, and nothing lost its releases or conflicts.
   await expect(page.getByLabel('Team', { exact: true }).locator('option', { hasText: 'Checkout and Cart' })).toHaveCount(1);
-  await expect(panel(page).getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
   await page.getByRole('button', { name: 'Regular calendar' }).click();
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Identity' });
   await expect(page.getByLabel('Product')).toContainText('Card Vault Service');

@@ -160,7 +160,7 @@ test('the backup file holds everything and restores it', async ({ page }) => {
   await page.getByRole('button', { name: 'Import a schedule' }).click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: file.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Conflict panel' }).getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Conflict panel' }).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
   await header(page, 'DORA metrics');
   await expect(page.getByRole('img', { name: 'Deployment outcomes in the baseline period' })).toBeVisible();
 });

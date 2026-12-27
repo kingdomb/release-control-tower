@@ -69,6 +69,13 @@ await p.getByRole('heading', { level: 1, name: 'DORA metrics' }).waitFor();
 await p.screenshot({ path: `${OUT}/dora.png` });
 await p.close();
 
+p = await page(1280, 1300);
+await p.getByRole('navigation', { name: 'Data actions' }).getByRole('button', { name: 'UAT', exact: true }).click();
+await p.getByRole('heading', { level: 1, name: 'User acceptance testing' }).waitFor();
+await p.getByLabel('Round').selectOption({ index: 3 });
+await p.screenshot({ path: `${OUT}/uat.png` });
+await p.close();
+
 p = await page(390, 844);
 await p.screenshot({ path: `${OUT}/phone.png` });
 await p.close();

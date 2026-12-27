@@ -130,7 +130,7 @@ test('a circular dependency is reported once and fixed by removing a link', asyn
   await expect(circle).toHaveCount(1);
   await expect(circle).toContainText('No dates can satisfy a circle');
   await expect(circle).toContainText('remove a "Waits for" link');
-  await expect(panel.getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(10\)/ })).toBeVisible();
   await expect(page.getByLabel('Show path to milestone')).toHaveValue('ms-checkout-relaunch');
   await page.getByRole('button', { name: 'Milestones', exact: true }).click();
   await expect(card(page, 'Checkout relaunch go-live')).toContainText('Cannot be planned');
@@ -141,7 +141,7 @@ test('a circular dependency is reported once and fixed by removing a link', asyn
   await dialog.getByRole('button', { name: /^Remove link to Cart Service 2\.0 → Production/ }).click();
   await dialog.getByRole('button', { name: 'Preview impact' }).click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(panel.getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
 });
 
 test('the user guide opens in the app, lists its limitations, and returns to the calendar', async ({ page }) => {

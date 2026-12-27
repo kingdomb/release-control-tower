@@ -4,8 +4,9 @@ import { envDoubleBooking } from './envDoubleBooking';
 import { guardrail } from './guardrail';
 import type { Rule } from './rule';
 import { timeOverlap } from './timeOverlap';
+import { uatSignoff } from './uat';
 
 /** Rules that depend on when a release is scheduled. A free slot must clear all of them. */
 export const timedRules: Rule[] = [timeOverlap, envDoubleBooking, guardrail, dependencyOrder];
 
-export const allRules: Rule[] = [...timedRules, completeness];
+export const allRules: Rule[] = [...timedRules, completeness, uatSignoff];

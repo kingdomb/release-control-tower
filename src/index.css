@@ -243,6 +243,26 @@ body {
   body {
     background: #fff;
   }
+  /* Reports: keep colours (charts, status boxes) instead of the printer's ink-saving default. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page {
+    margin: 14mm;
+  }
+  /* A fold-away heading on paper is just a heading. */
+  details > summary.disclosure::before,
+  details > summary.disclosure::after {
+    display: none;
+  }
+  tr,
+  figure {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
 }
 
 /* Invisible 44x44px minimum hit area around small controls. */

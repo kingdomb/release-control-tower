@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { DAY, formatDuration, formatShort, HOUR } from '../domain/time';
 import type { Dataset, DoraBaseline } from '../domain/types';
 import { change, QUICK_RESTORE_HOURS, type DoraSummary, type MetricKey, type Outcomes } from '../dora/metrics';
 import { CHART } from '../dora/palette';
 import { COLLECTIVE, doraBreakdown, doraReport, type DoraScope } from '../dora/report';
+import { buildDoraWorkbook, doraFileName } from '../export/doraWorkbook';
+import { downloadBytes, writeXlsx, XLSX_MIME } from '../export/xlsx';
 import { BarChart, PieChart, type Bar, type Slice } from './DoraCharts';
 
 interface Props {
@@ -121,14 +124,55 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
   const pickScope = (v: string) => setScope(v.startsWith('p:') ? { teamId: null, productId: v.slice(2) } : v.startsWith('t:') ? { teamId: v.slice(2), productId: null } : COLLECTIVE);
   const { tracked, baseline } = report;
 
+  // While printing (which is also how a PDF is saved) the page becomes a report: every chart, and the weekly table opened.
+  const [printing, setPrinting] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  useEffect(() => {
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, []);
+  const savePdf = () => {
+    // The browser suggests the page title as the file name.
+    const title = document.title;
+    document.title = doraFileName(scopeName, now, 'pdf').replace(/\.pdf$/, '');
+    flushSync(() => setPrinting(true));
+    window.print();
+    document.title = title;
+    setPrinting(false);
+  };
+  const exportExcel = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      downloadBytes(doraFileName(scopeName, now, 'xlsx'), XLSX_MIME, await writeXlsx(buildDoraWorkbook(ds, timeZone, now, scope, isDemo)));
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const def = METRICS.find((m) => m.key === metric)!;
   // A week's bar shows that week's own figure; for frequency that is its count of deployments.
   const weekText = (m: MetricDef, w: DoraSummary) => (m.key === 'frequency' ? `${w.deployments} deployment${w.deployments === 1 ? '' : 's'}` : m.text(w[m.key]));
-  const bars: Bar[] = report.weeks.map((w) => {
-    const raw = w[metric];
-    return { label: dateOnly(w.start).replace(/^\w+ /, ''), value: raw === null ? null : def.plot(raw), text: weekText(def, w), group: w.period };
-  });
-  const baselineValue = baseline?.summary[metric] ?? null;
+  const barsFor = (m: MetricDef): Bar[] =>
+    report.weeks.map((w) => {
+      const raw = w[m.key];
+      return { label: dateOnly(w.start).replace(/^\w+ /, ''), value: raw === null ? null : m.plot(raw), text: weekText(m, w), group: w.period };
+    });
+  const hasWeeks = report.weeks.length > 0;
+  const chart = (m: MetricDef) => {
+    const b = baseline?.summary[m.key] ?? null;
+    return <BarChart title={`${m.name} by week`} unit={m.unit} bars={barsFor(m)} reference={b === null ? null : { value: m.plot(b), text: m.text(b) }} format={m.axis} whole={m.key === 'frequency'} />;
+  };
 
   return (
     <div className="min-h-dvh bg-white">
@@ -137,9 +181,14 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           <button type="button" className="btn" onClick={onClose}>
             Back to calendar
           </button>
-          <button type="button" className="btn ml-auto" onClick={() => window.print()}>
-            Print
-          </button>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={exportExcel} disabled={exporting}>
+              {exporting ? 'Preparing…' : 'Export to Excel'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={savePdf}>
+              Save as PDF
+            </button>
+          </div>
         </div>
       </div>
 
@@ -147,7 +196,19 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
         <header className="border-b-2 border-ink pb-3">
           <h1 className="font-cond text-3xl font-semibold">DORA metrics</h1>
           <p className="text-lg">Release velocity and stability, against your baseline.</p>
+          <p className="hidden text-sm text-ink-soft print:block">
+            Report for <strong className="text-ink">{scopeName}</strong>, generated {formatShort(now, timeZone)} ({timeZone.replace(/_/g, ' ')}).
+          </p>
         </header>
+        {exportError && (
+          <p className="no-print mt-3 rounded border border-alert/50 bg-alert-tint p-3 text-sm" role="alert">
+            <strong>The Excel file could not be made.</strong> {exportError}
+          </p>
+        )}
+        <p className="no-print mt-3 text-xs text-ink-soft">
+          <strong>Save as PDF</strong> opens the print window: choose “Save as PDF” as the printer. <strong>Export to Excel</strong> downloads a
+          formatted workbook with a summary, by team, by product, week by week, and every deployment.
+        </p>
 
         {isDemo ? (
           <p className="mt-4 rounded border border-amber/50 bg-amber-tint p-3 text-sm" role="note">
@@ -240,7 +301,7 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           </div>
         </dl>
 
-        <section className="mt-6" aria-labelledby="dora-summary">
+        <section className="mt-6 break-inside-avoid" aria-labelledby="dora-summary">
           <h2 id="dora-summary" className="font-cond text-xl font-semibold">
             The four metrics{scoped ? `: ${scopeName}` : ''}
           </h2>
@@ -346,36 +407,41 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           )}
         </section>
 
-        {bars.length > 0 && (
+        {hasWeeks && (
           <section className="mt-8" aria-labelledby="dora-trend">
             <h2 id="dora-trend" className="font-cond text-xl font-semibold">
               Week by week
             </h2>
-            <div role="group" aria-label="Metric to chart" className="no-print mt-2 flex flex-wrap gap-1">
-              {METRICS.map((m) => (
-                <button key={m.key} type="button" className="btn" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
-                  {m.short}
-                </button>
-              ))}
-            </div>
-            <h3 className="mt-3 text-sm font-semibold">
-              {def.name}, by week <span className="font-normal text-ink-soft">({def.better.toLowerCase()} is better)</span>
-            </h3>
-            <div className="mt-1">
-              <BarChart
-                title={`${def.name} by week`}
-                unit={def.unit}
-                bars={bars}
-                reference={baselineValue === null ? null : { value: def.plot(baselineValue), text: def.text(baselineValue) }}
-                format={def.axis}
-                whole={metric === 'frequency'}
-              />
-            </div>
+            {printing ? (
+              // The report shows all four, since nobody can press a button on paper.
+              METRICS.map((m) => (
+                <div key={m.key} className="mt-4 break-inside-avoid" data-print-chart={m.key}>
+                  <h3 className="text-sm font-semibold">
+                    {m.name}, by week <span className="font-normal text-ink-soft">({m.better.toLowerCase()} is better)</span>
+                  </h3>
+                  <div className="mt-1">{chart(m)}</div>
+                </div>
+              ))
+            ) : (
+              <>
+                <div role="group" aria-label="Metric to chart" className="mt-2 flex flex-wrap gap-1">
+                  {METRICS.map((m) => (
+                    <button key={m.key} type="button" className="btn" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
+                      {m.short}
+                    </button>
+                  ))}
+                </div>
+                <h3 className="mt-3 text-sm font-semibold">
+                  {def.name}, by week <span className="font-normal text-ink-soft">({def.better.toLowerCase()} is better)</span>
+                </h3>
+                <div className="mt-1">{chart(def)}</div>
+              </>
+            )}
           </section>
         )}
 
         {tracked && (
-          <section className="mt-8" aria-labelledby="dora-outcomes">
+          <section className="mt-8 break-inside-avoid" aria-labelledby="dora-outcomes">
             <h2 id="dora-outcomes" className="font-cond text-xl font-semibold">
               How deployments turned out
             </h2>
@@ -395,7 +461,7 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
           </section>
         )}
 
-        <section className="mt-8" aria-labelledby="dora-defs">
+        <section className="mt-8 break-inside-avoid" aria-labelledby="dora-defs">
           <h2 id="dora-defs" className="font-cond text-xl font-semibold">
             What each metric means
           </h2>
@@ -424,7 +490,7 @@ export function DoraView({ ds, timeZone, isDemo, onCommit, onClose }: Props) {
         </section>
 
         {report.weeks.length > 0 && (
-          <details className="mt-8">
+          <details className="mt-8" open={printing || tableOpen} onToggle={(e) => !printing && setTableOpen((e.currentTarget as HTMLDetailsElement).open)}>
             <summary className="disclosure flex min-h-[44px] cursor-pointer items-center border-b border-rule font-cond text-xl font-semibold">Weekly figures as a table</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[44rem] border-collapse text-left text-sm tabular-nums">

@@ -3,9 +3,10 @@ import type { Dataset } from '../domain/types';
 /**
  * 2: datasets gained `milestones` and releases an optional `milestoneId`.
  * 3: datasets gained `deployments` and `dora`; releases gained outcome fields.
+ * 5: datasets gained `uatJourneys`; releases gained UAT sign-off fields.
  * 4: datasets gained `settings` (working time); windows an optional `seriesId`; deployments an optional `productId`.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface StoredState {
   version: typeof SCHEMA_VERSION;

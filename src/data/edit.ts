@@ -60,6 +60,7 @@ export function removeRelease(ds: Dataset, releaseId: Id): Dataset {
     releases: ds.releases.filter((r) => r.id !== releaseId),
     dependencies: ds.dependencies.filter((d) => d.releaseId !== releaseId && d.dependsOnReleaseId !== releaseId),
     changeRequests: ds.changeRequests.filter((c) => c.releaseId !== releaseId),
+    uatJourneys: (ds.uatJourneys ?? []).filter((j) => j.releaseId !== releaseId),
   };
 }
 

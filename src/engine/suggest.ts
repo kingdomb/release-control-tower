@@ -64,6 +64,9 @@ export function suggestionsFor(ds: Dataset, c: RawConflict, opts: EvalOptions): 
     const cr = ds.changeRequests.find((x) => x.releaseId === releaseId);
     return missingPlans(cr).map((m) => ({ kind: 'action', releaseId, label: `Add a ${m} in the release drawer` }));
   }
+  if (c.rule === 'uat-signoff') {
+    return [{ kind: 'action', releaseId: c.releaseIds[0]!, label: 'Record the UAT results and sign off in the release details, or mark it as not needing UAT' }];
+  }
   if (c.rule === 'dependency-order' && !c.moveReleaseId) {
     return [{ kind: 'action', releaseId: c.releaseIds[0]!, label: 'Open one of these releases and remove a "Waits for" link' }];
   }

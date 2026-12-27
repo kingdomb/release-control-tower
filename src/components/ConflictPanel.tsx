@@ -62,7 +62,7 @@ export function ConflictPanel({ ds, conflicts, timeZone, onFocus, onOpenRelease,
       </div>
 
       {sorted.length === 0 ? (
-        <p className="p-4 text-sm text-ink-soft">No conflicts in this view. Every release clears all five rules.</p>
+        <p className="p-4 text-sm text-ink-soft">No conflicts in this view. Every release clears every check.</p>
       ) : (
         <ol className="min-h-0 flex-1 divide-y divide-rule overflow-y-auto">
           {sorted.map((c) => (

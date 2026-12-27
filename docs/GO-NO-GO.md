@@ -6,7 +6,7 @@ Record the outcome and the date in the release pull request.
 | # | Criterion | Must-have | Evidence |
 | --- | --- | --- | --- |
 | 1 | CI green on the exact commit to be tagged (lint, types, unit, build, e2e, layout QA, axe) | Yes | Link to the CI run |
-| 2 | Seed data shows exactly the eight planted conflicts, one per expected rule | Yes | `generate.test.ts` and `acceptance.spec.ts` in the CI run |
+| 2 | Seed data shows exactly the nine planted conflicts, one per expected rule | Yes | `generate.test.ts` and `acceptance.spec.ts` in the CI run |
 | 3 | No open critical or high defects against this version | Yes | Issue tracker filter |
 | 4 | Version, tag, and changelog agree | Yes | `package.json`, `CHANGELOG.md`; the deploy workflow also enforces tag = version |
 | 5 | Stored-data compatibility checked: existing browser data loads, or is reset with the version guard | Yes | Manual check with data saved by the previous release |

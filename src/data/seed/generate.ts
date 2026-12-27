@@ -3,7 +3,7 @@
  * Nothing here refers to a real employer, client, or person.
  *
  * Layout: 15 teams, 22 products, 3 environments, 80 releases over 8 weeks starting on
- * `anchor` (a Monday, 00:00 UTC). Eight conflicts are planted on purpose (PLANTED below).
+ * `anchor` (a Monday, 00:00 UTC). Nine conflicts are planted on purpose (PLANTED below).
  * Three milestones (MILESTONES below) each show a different state: tight, on track with spare
  * time that a freeze eats into, and late. Every other release is placed with the rule engine
  * so it cannot create a conflict.
@@ -123,6 +123,9 @@ export function mondayOf(date: Date): Date {
   return new Date(d.getTime() - dow * DAY);
 }
 
+/** The one release whose user acceptance testing is not finished. Every other Normal change to Production is signed off. */
+export const UAT_GAP = 'rel-m1-payments-prod';
+
 export interface PlantedConflict {
   rule: RuleId;
   releaseIds: string[];
@@ -130,7 +133,7 @@ export interface PlantedConflict {
   description: string;
 }
 
-/** The eight conflicts the seed must produce, no more and no fewer. */
+/** The nine conflicts the seed must produce, no more and no fewer. */
 export const PLANTED: PlantedConflict[] = [
   {
     rule: 'time-overlap',
@@ -174,6 +177,11 @@ export const PLANTED: PlantedConflict[] = [
     rule: 'completeness',
     releaseIds: ['rel-p8-data-stg'],
     description: 'Normal change with no rollback plan.',
+  },
+  {
+    rule: 'uat-signoff',
+    releaseIds: [UAT_GAP],
+    description: 'Payments API goes to Production with one UAT journey failed, one not run, and no sign-off.',
   },
 ];
 
@@ -454,6 +462,7 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     deployments: history.deployments,
     dora: { trackingStart: iso(history.trackedStart), baseline: null },
     settings: defaultSettings(),
+    uatJourneys: [],
   };
   for (const r of fixed) {
     const cr = changeRequestFor(c, r);
@@ -474,7 +483,41 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     ds.changeRequests.push(changeRequestFor(c, placed));
     previousInChain = placed;
   }
+  uatFor(ds);
   return ds;
+}
+
+const UAT_JOURNEYS = ['Sign in and view account', 'Place an order', 'Take a payment', 'Search and filter', 'Receive a notification', 'Refund an order'];
+const UAT_TESTERS = ['Product owner', 'Support lead', 'Finance analyst'];
+
+/**
+ * UAT for every Normal change to Production: three journeys each, all passed and signed off,
+ * except UAT_GAP. Chosen by position, not by the PRNG, so adding this moved no release.
+ */
+function uatFor(ds: Dataset): void {
+  const prod = new Set(ds.environments.filter((e) => e.kind === 'prod').map((e) => e.id));
+  ds.releases.forEach((r, n) => {
+    if (r.changeClass !== 'normal' || !prod.has(r.environmentId)) return;
+    const gap = r.id === UAT_GAP;
+    // Results come in over the two days before the release; sign-off is the day before.
+    const dayBefore = (days: number) => iso(Date.parse(r.startAt) - days * DAY).slice(0, 10);
+    for (let i = 0; i < 3; i++) {
+      const result = gap && i === 1 ? 'fail' : gap && i === 2 ? 'not-run' : 'pass';
+      ds.uatJourneys.push({
+        id: `uat-${r.id}-${i + 1}`,
+        releaseId: r.id,
+        name: UAT_JOURNEYS[(n + i * 2) % UAT_JOURNEYS.length]!,
+        tester: UAT_TESTERS[(n + i) % UAT_TESTERS.length]!,
+        result,
+        ...(result === 'not-run' ? {} : { testedOn: dayBefore(2), reference: `UAT-${1000 + n * 3 + i}` }),
+        ...(result === 'fail' ? { notes: 'Card payment declined on the retry step.' } : {}),
+      });
+    }
+    if (!gap) {
+      r.uatSignedOffBy = 'Product owner';
+      r.uatSignedOffOn = dayBefore(1);
+    }
+  });
 }
 
 /**
