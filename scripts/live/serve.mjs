@@ -87,7 +87,12 @@ server.on('error', (e) => {
   // Something already answers on this port. If it is this app, just open it.
   get(url, (r) => {
     r.resume();
-    console.log(`Already running. Opening ${url}`);
+    console.log('');
+    console.log('The app is already running (it was started earlier and is still going).');
+    console.log(`Open it here:  ${url}`);
+    console.log('');
+    console.log('Nothing more is needed, so this command has finished. If no browser window appeared,');
+    console.log('copy that address into Chrome yourself.');
     openBrowser();
   }).on('error', () => {
     console.error(`Port ${port} is in use by another program. Close it, or start with another port.`);
@@ -97,7 +102,11 @@ server.on('error', (e) => {
 
 // 127.0.0.1 only: other computers on the network cannot reach it.
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Release Control Tower (live) is at ${url}`);
-  console.log('Leave this window open while you use the app. Press Ctrl+C to stop.');
+  console.log('');
+  console.log('Release Control Tower (live) is running.');
+  console.log(`Open it here:  ${url}`);
+  console.log('');
+  console.log('Leave this window open while you use the app. Press Ctrl+C here to stop it.');
+  console.log('If no browser window appeared, copy that address into Chrome yourself.');
   openBrowser();
 });
