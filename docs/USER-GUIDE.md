@@ -306,6 +306,29 @@ Good to know:
 
 The repository file `docs/FOLDER-STORAGE.md` has the full details, including how to lock the folder down on Linux.
 
+## Getting your data back after a loss
+
+What you can recover depends on where the data was kept.
+
+| Where your data is | If it is lost | How to get it back |
+| --- | --- | --- |
+| In the browser only | Clearing the browser's site data deletes it | **Import** a file you saved earlier with **Set up, Your data, Download all data**. Nothing else exists. |
+| In a folder | Some files are damaged or hand-edited | Open the app. It names the file and offers to restore the last daily backup from the folder's own `backups`. |
+| In a folder | The whole folder is deleted | From a copy kept elsewhere: the private GitHub repository, or the root-owned daily copy on Linux. A folder with neither cannot be recovered. |
+| A live copy on your own computer | The tool's folder, the data folder, or both | Each has its own private GitHub repository if you answered yes at setup. Clone it back and start the app. |
+
+After putting a folder back:
+
+1. Start the app.
+2. If your data does not open by itself, go to **Set up**, **Your data**, and choose the folder again.
+3. If the app asks, select **Trust this folder**. It asks when the browser is not the one that sealed the folder, for example on a new computer.
+
+You lose whatever changed after the copy you restore from was made.
+
+The exact commands are in `docs/LIVE-INSTANCE.md`, section "If a folder is lost or damaged", and in `START-HERE.md` in your live folder. The root-owned daily copy is in `docs/FOLDER-STORAGE.md`.
+
+So that there is always something to restore from, select **Download all data** now and then even if you use a folder.
+
 ## Release details
 
 Select any strip to open its details.
