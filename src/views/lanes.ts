@@ -59,7 +59,8 @@ export function environmentLanes(ds: Dataset, releases: Release[], windows: Wind
   });
   const items: LaneItem[] = [
     ...releases.map((r) => ({ id: r.id, laneId: r.environmentId, iv: toInterval(r, tz), release: r })),
-    ...ds.bookings.filter((b) => !ds.environments.find((e) => e.id === b.environmentId)?.ephemeral).map((b) => ({
+    // Bookings are always drawn, on ephemeral environments too: only the clash check leaves them out.
+    ...ds.bookings.map((b) => ({
       id: b.id,
       laneId: b.environmentId,
       iv: toInterval(b, tz),

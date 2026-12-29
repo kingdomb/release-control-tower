@@ -51,7 +51,7 @@ export function EnvironmentsTab({ ds, onCommit }: Part) {
                   Ephemeral: every change gets its own temporary {e.name} environment
                 </label>
               )}
-              {e.ephemeral && <p className="text-xs text-ink-soft">Releases here are not checked for double-booking, and bookings on it are ignored.</p>}
+              {e.ephemeral && <p className="text-xs text-ink-soft">Releases and bookings here are not checked for double-booking. Bookings still show on the Environments view.</p>}
             </li>
           );
         })}

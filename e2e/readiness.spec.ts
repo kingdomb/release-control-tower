@@ -239,9 +239,13 @@ test('ephemeral environments: a release with its own temporary copy does not dou
   await axe(page, 'setup-environments');
   const staging = envs.getByRole('listitem').filter({ hasText: 'Staging' });
   await staging.getByRole('checkbox').check();
-  await expect(staging).toContainText('Releases here are not checked for double-booking, and bookings on it are ignored.');
+  await expect(staging).toContainText('Releases and bookings here are not checked for double-booking. Bookings still show on the Environments view.');
   await setup.getByRole('button', { name: 'Done' }).click();
   await expect(clash).toHaveCount(0);
+  // The booking is still drawn on the Environments view; it is only left out of the clash check.
+  await page.getByRole('button', { name: 'Environments' }).click();
+  await expect(page.getByText('Regression test cycle').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
 
   // The release says so instead of offering the tick.
   await page.locator('.fc-daygrid-event', { hasText: 'Search Indexer 2.0' }).first().click();
