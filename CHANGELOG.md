@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.2] - 2026-12-29
+
+### Added
+- **An index in every guide.** The user guide opens with an A–Z index (66 entries) that links to the
+  section, in the app and on GitHub. The walkthrough has a task index (step by task) and a video
+  index (the time each step starts); the web page's times jump the video to that step, and the
+  video file carries the steps as chapters.
+- **Walkthrough: 53 steps.** New, each performed on screen: deleting a release and undoing it; UAT
+  results three ways (typed in, the Excel form out and back, a ServiceNow-style CSV); setting the
+  DORA baseline; recording a deployment that was not on the calendar; keeping data in a folder,
+  what a changed file looks like, and restoring the backup.
+- **User guide:** numbered steps for the same topics, and a section on getting your data back
+  after a folder is lost. `docs/LIVE-INSTANCE.md` gains the commands for rebuilding the live app
+  folder or the data folder.
+
 ## [0.7.1] - 2026-12-29
 
 ### Changed
@@ -247,6 +262,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.7.2]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.2
 [0.7.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.1
 [0.7.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.0
 [0.6.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.6.0
