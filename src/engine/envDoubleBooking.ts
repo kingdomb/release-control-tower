@@ -1,3 +1,4 @@
+import { isEphemeral } from '../data/readiness';
 import { formatRange, overlaps, type Interval } from '../domain/time';
 import type { Id } from '../domain/types';
 import { laterOf, severityForEnv, sortedIds, type EvalContext } from './context';
@@ -17,14 +18,16 @@ interface Occupant {
  */
 export const envDoubleBooking: Rule = (ctx: EvalContext) => {
   const occupants: Occupant[] = [
-    ...ctx.active.map((r) => ({
+    // A release with a temporary environment of its own occupies nothing that is shared.
+    ...ctx.active.filter((r) => !isEphemeral(ctx.ds, r)).map((r) => ({
       id: r.id,
       kind: 'release' as const,
       title: r.title,
       environmentId: r.environmentId,
       iv: ctx.interval(r),
     })),
-    ...ctx.ds.bookings.map((b) => ({
+    // Nobody books an environment that is made fresh for each change.
+    ...ctx.ds.bookings.filter((b) => !ctx.environment(b.environmentId)?.ephemeral).map((b) => ({
       id: b.id,
       kind: 'booking' as const,
       title: `${b.title} (${b.owner})`,

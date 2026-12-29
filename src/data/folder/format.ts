@@ -1,6 +1,7 @@
 import { emptyDataset, type Dataset } from '../../domain/types';
 import { SCHEMA_VERSION, type StoredState } from '../DataSource';
 import { validateDataset } from '../import/parse';
+import { upgradeDataset } from '../upgrade';
 
 /**
  * How a schedule is laid out in a folder on disk, and how tampering is detected.
@@ -228,7 +229,8 @@ export async function readFolder(root: Dir, sealer: Sealer | null, cache: Folder
 
   cache.files = seen;
   cache.manifest = manifestText;
-  return { ok: true, state: { version: SCHEMA_VERSION, dataset: dataset as unknown as Dataset, isDemo: manifest.isDemo, savedAt: manifest.savedAt } };
+  // A folder written by an earlier version is brought up to date as it is read.
+  return { ok: true, state: { version: SCHEMA_VERSION, dataset: upgradeDataset(dataset as Partial<Dataset>), isDemo: manifest.isDemo, savedAt: manifest.savedAt } };
 }
 
 /**
@@ -248,7 +250,7 @@ export async function readFolderUnchecked(root: Dir): Promise<{ state: StoredSta
     else if (key !== 'dora' && key !== 'settings' && !Array.isArray(value)) errors.push(`${pathOf(sub, file)} should hold a list and was skipped.`);
     else input[key] = value;
   }
-  const checked = validateDataset(input as Partial<Dataset>);
+  const checked = validateDataset(upgradeDataset(input as Partial<Dataset>));
   if (checked.kind !== 'dataset') return null;
   return {
     state: { version: SCHEMA_VERSION, dataset: checked.dataset, isDemo: manifest?.isDemo ?? false, savedAt: new Date().toISOString() },

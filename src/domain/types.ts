@@ -33,6 +33,11 @@ export interface Environment {
   id: Id;
   name: string;
   kind: EnvironmentKind;
+  /**
+   * Every change gets its own temporary copy of this environment, made for it and thrown away
+   * afterwards. Nothing is shared, so releases here cannot double-book it. Never for Production.
+   */
+  ephemeral?: boolean;
 }
 
 export type ReleaseStatus = 'planned' | 'approved' | 'in-progress' | 'completed' | 'cancelled';
@@ -67,6 +72,12 @@ export interface Release extends Timed {
   uatNotNeeded?: boolean;
   /** How the change is put into the environment. */
   strategy?: DeployStrategy;
+  /** The change is behind a feature flag: it goes live switched off and is turned on separately. */
+  featureFlag?: boolean;
+  /** The flag's name, if it helps to say which. */
+  featureFlagName?: string;
+  /** This release uses its own temporary environment, even though its environment is normally shared. */
+  ephemeral?: boolean;
   /** Result for each release gate, by gate id. A gate with no entry has not been passed yet. */
   gates?: Record<Id, GateResult>;
   /** The post-release review: when it was held (YYYY-MM-DD), what was learned, and what will change. */
@@ -75,7 +86,7 @@ export interface Release extends Timed {
   reviewActions?: string;
 }
 
-export type DeployStrategy = 'all-at-once' | 'rolling' | 'blue-green' | 'canary' | 'feature-flag';
+export type DeployStrategy = 'all-at-once' | 'rolling' | 'blue-green' | 'canary';
 
 export type GateStatus = 'pending' | 'passed' | 'failed' | 'waived';
 export interface GateResult {

@@ -118,6 +118,38 @@ describe('rule 2: environment double-booking', () => {
     expect(run(ds)).toHaveLength(1);
   });
 
+  describe('ephemeral environments', () => {
+    const pair = (env: string, over: object = {}) => [
+      rel({ id: 'a', productId: 'p1', environmentId: env, startAt: at('2026-03-10T14:00'), endAt: at('2026-03-10T16:00'), ...over }),
+      rel({ id: 'b', productId: 'p3', environmentId: env, startAt: at('2026-03-10T15:00'), endAt: at('2026-03-10T17:00') }),
+    ];
+    const envs = (ephemeralId: string) => baseDataset().environments.map((e) => (e.id === ephemeralId ? { ...e, ephemeral: true } : e));
+
+    it('does not flag releases on an environment set up as ephemeral: each has its own copy', () => {
+      expect(run(baseDataset({ releases: pair('stg') }))).toHaveLength(1);
+      expect(run(baseDataset({ environments: envs('stg'), releases: pair('stg') }))).toEqual([]);
+    });
+
+    it('does not flag a release marked as using its own temporary environment, and still flags the others', () => {
+      expect(run(baseDataset({ releases: pair('stg', { ephemeral: true }) }))).toEqual([]);
+      const third = rel({ id: 'c', productId: 'p2', environmentId: 'stg', startAt: at('2026-03-10T15:30'), endAt: at('2026-03-10T16:30') });
+      const out = run(baseDataset({ releases: [...pair('stg', { ephemeral: true }), third] }));
+      expect(out.map((c) => c.releaseIds)).toEqual([['b', 'c']]);
+    });
+
+    it('ignores a booking on an ephemeral environment, and a booking does not clash with a release that has its own copy', () => {
+      const booking = { id: 'qa1', environmentId: 'stg', title: 'Regression', owner: 'QA', startAt: at('2026-03-10T09:00'), endAt: at('2026-03-10T18:00') };
+      const one = [rel({ id: 'a', environmentId: 'stg', startAt: at('2026-03-10T14:00'), endAt: at('2026-03-10T16:00') })];
+      expect(run(baseDataset({ releases: one, bookings: [booking] }))).toHaveLength(1);
+      expect(run(baseDataset({ environments: envs('stg'), releases: one, bookings: [booking] }))).toEqual([]);
+      expect(run(baseDataset({ releases: [{ ...one[0]!, ephemeral: true }], bookings: [booking] }))).toEqual([]);
+    });
+
+    it('never applies to Production, whatever the data says', () => {
+      expect(run(baseDataset({ environments: envs('prod'), releases: pair('prod', { ephemeral: true }) }))).toHaveLength(1);
+    });
+  });
+
   it('reports a same-product, same-environment overlap here and under rule 1 (two distinct problems)', async () => {
     const { evaluate } = await import('../evaluate');
     const ds = baseDataset({

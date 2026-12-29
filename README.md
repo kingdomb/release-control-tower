@@ -45,7 +45,8 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | UAT tracking: user journeys per release, a round page batching releases going out together, an Excel form for testers that is read back in, CSV/Excel import from other systems, and a summary to attach to the official record | UAT, release details |
 | Readiness review: every release still to go to Production against schedule, paperwork, UAT, gates, deployment and critical path; questions for the room; a recorded go/no-go | Readiness |
 | Release gates (accessibility, privacy, security scan, or your own) with a result and evidence per release | Set up → Gates, release details |
-| Deployment strategy per release (all at once, rolling, blue/green, canary, feature flag) | Release details |
+| Deployment strategy per release (all at once, rolling, blue/green, canary), and an optional note that it is behind a feature flag | Release details |
+| Shared or ephemeral environments: mark an environment, or one release, as using a temporary copy of its own, and it is left out of the double-booking check | Set up → Environments, release details |
 | Post-release review within 48 hours: what was learned and what will change | Release details, CAB agenda |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
@@ -69,7 +70,7 @@ All checks are pure functions in [`src/engine/`](src/engine), each with unit tes
 | # | Rule | Fires when | Severity |
 | --- | --- | --- | --- |
 | 1 | Time overlap | Two releases touch the same product or the same configuration item at overlapping times | High if production is involved, else medium |
-| 2 | Environment double-booking | Two occupants of one environment overlap (releases, or a release and a booking such as a QA cycle) | Production high, staging medium, dev low |
+| 2 | Environment double-booking | Two occupants of one shared environment overlap (releases, or a release and a booking such as a QA cycle); ephemeral environments are left out | Production high, staging medium, dev low |
 | 3 | Guardrail violation | A release overlaps a blackout or freeze in its scope; or a **Normal** change to production is not fully inside an approved maintenance window (back-to-back windows count as one) | Critical; Emergency changes medium (allowed with ECAB sign-off) |
 | 4 | Dependency order | A release starts before a release it depends on has finished; or releases wait on each other in a circle (reported once, with the link to remove) | High |
 | 5 | Completeness | A Normal or Emergency change has no rollback plan or no test plan | Normal high, Emergency medium |

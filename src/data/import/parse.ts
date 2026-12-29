@@ -2,6 +2,7 @@ import Papa from 'papaparse';
 import { isValidTimed } from '../../domain/time';
 import type { Dataset } from '../../domain/types';
 import { defaultSettings, emptyDataset } from '../../domain/types';
+import { upgradeDataset } from '../upgrade';
 import { autoMap, CSV_TEMPLATE } from './fields';
 import { importRows, type RowError } from './rows';
 
@@ -57,7 +58,8 @@ export function parseFile(name: string, text: string): ParsedFile {
 
 /** Structural and referential checks for a full dataset. Bad releases are dropped with a reason. */
 export function validateDataset(input: Partial<Dataset>): ParsedFile {
-  const ds: Dataset = { ...emptyDataset(), ...input };
+  // A backup made by an earlier version is brought up to date first.
+  const ds: Dataset = upgradeDataset(input);
   for (const key of Object.keys(emptyDataset()) as (keyof Dataset)[]) {
     if (key !== 'dora' && key !== 'settings' && !Array.isArray(ds[key])) return { kind: 'error', message: `"${key}" must be a list.` };
   }

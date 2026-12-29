@@ -131,10 +131,10 @@ const tour = [
       {
         id: 'environments',
         title: 'See who has each environment',
-        doThis: ['Select **Environments**.', 'There is one row each for Dev, Staging/UAT and Production.', 'Grey dashed boxes are bookings that are not releases, such as a test cycle.'],
-        see: ['Every release in the environment it goes to.', 'A booking called “Regression test cycle” by the QA Guild on Staging.', 'Where a release sits on top of a booking, the release turns red.'],
-        why: 'Fifteen teams share a handful of test environments. If two teams deploy to staging at once, neither can trust its test results.',
-        say: 'I treat environments as a shared resource with bookings, so a regression cycle is never invalidated by someone deploying on top of it.',
+        doThis: ['Select **Environments**.', 'There is one row each for Dev, Staging/UAT and Production.', 'Grey dashed boxes are bookings that are not releases, such as a test cycle.', 'If a team tests in a temporary environment of its own, open the release and tick **It uses its own temporary (ephemeral) environment**. To say it for everyone, use **Set up → Environments**.'],
+        see: ['Every release in the environment it goes to.', 'A booking called “Regression test cycle” by the QA Guild on Staging.', 'Where a release sits on top of a booking, the release turns red.', 'A release with an ephemeral environment is left out of that check: it has a copy to itself, so it cannot clash.'],
+        why: 'Fifteen teams share a handful of test environments. If two teams deploy to staging at once, neither can trust its test results. There are two cures: book the shared environment, or give each change a short-lived environment of its own. The calendar handles the first and records the second.',
+        say: 'I treat shared environments as a bookable resource, so a regression cycle is never invalidated by someone deploying on top of it, and I push for ephemeral environments where teams keep queuing.',
         run: async () => {
           await click(page.getByRole('button', { name: 'Environments' }));
           await pause(400);
@@ -268,14 +268,17 @@ const tour = [
       {
         id: 'gates',
         title: 'Choose how it is deployed, and pass the gates',
-        doThis: ['Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.', 'Scroll to **Release gates**.', 'For each gate choose the result, and type where the evidence is.'],
-        see: ['Five strategies: all at once, rolling, blue/green, canary, feature flag.', 'Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.', 'A gate that is not passed or waived shows as a warning. It never stops the release.'],
+        doThis: ['Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.', 'If the change has one, tick **It is behind a feature flag**. It is optional.', 'Scroll to **Release gates**.', 'For each gate choose the result, and type where the evidence is.'],
+        see: ['Four strategies: all at once, rolling, blue/green, canary.', 'A feature flag is a separate tick, because it goes with any strategy. The app notes it; it does not switch the flag.', 'Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.', 'A gate that is not passed or waived shows as a warning. It never stops the release.'],
         why: 'Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.',
         say: 'I reduce risk at the deployment level with feature flags, blue/green and canary releases, and I make accessibility, privacy and security scans required evidence before any go/no-go.',
         run: async () => {
           const d = page.getByRole('dialog');
           await d.getByLabel('How it is deployed').scrollIntoViewIfNeeded();
           await pick(d.getByLabel('How it is deployed'), 'blue-green');
+          await click(d.getByLabel('It is behind a feature flag'));
+          await fill(d.getByLabel('Flag name (optional)'), 'loyalty-points');
+          await pause(500);
           const gates = d.getByRole('group', { name: 'Release gates' });
           await gates.scrollIntoViewIfNeeded();
           await pick(gates.getByLabel('Accessibility: result'), 'passed');
@@ -363,7 +366,7 @@ const tour = [
   },
   {
     part: 'Part 5. Setting up the rules',
-    intro: 'Set up holds everything around the releases: who owns what, the windows, the bookings, the systems, and how spare time is counted.',
+    intro: 'Set up holds everything around the releases: who owns what, how each environment is used, the windows, the bookings, the systems, the gates, and how spare time is counted.',
     steps: [
       {
         id: 'windows',

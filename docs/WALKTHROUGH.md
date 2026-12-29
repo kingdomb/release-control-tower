@@ -96,6 +96,7 @@ Everything starts from one shared calendar. This part shows what is on the scree
 1. Select **Environments**.
 2. There is one row each for Dev, Staging/UAT and Production.
 3. Grey dashed boxes are bookings that are not releases, such as a test cycle.
+4. If a team tests in a temporary environment of its own, open the release and tick **It uses its own temporary (ephemeral) environment**. To say it for everyone, use **Set up → Environments**.
 
 ![See who has each environment](walkthrough/03-environments.png)
 
@@ -104,10 +105,11 @@ Everything starts from one shared calendar. This part shows what is on the scree
 - Every release in the environment it goes to.
 - A booking called “Regression test cycle” by the QA Guild on Staging.
 - Where a release sits on top of a booking, the release turns red.
+- A release with an ephemeral environment is left out of that check: it has a copy to itself, so it cannot clash.
 
-**Why a release manager cares.** Fifteen teams share a handful of test environments. If two teams deploy to staging at once, neither can trust its test results.
+**Why a release manager cares.** Fifteen teams share a handful of test environments. If two teams deploy to staging at once, neither can trust its test results. There are two cures: book the shared environment, or give each change a short-lived environment of its own. The calendar handles the first and records the second.
 
-> **In an interview:** “I treat environments as a shared resource with bookings, so a regression cycle is never invalidated by someone deploying on top of it.”
+> **In an interview:** “I treat shared environments as a bookable resource, so a regression cycle is never invalidated by someone deploying on top of it, and I push for ephemeral environments where teams keep queuing.”
 
 ### 4. Narrow it to one team
 
@@ -243,14 +245,16 @@ Select any strip to open its details. This is where a release is planned and, la
 **Do this**
 
 1. Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.
-2. Scroll to **Release gates**.
-3. For each gate choose the result, and type where the evidence is.
+2. If the change has one, tick **It is behind a feature flag**. It is optional.
+3. Scroll to **Release gates**.
+4. For each gate choose the result, and type where the evidence is.
 
 ![Choose how it is deployed, and pass the gates](walkthrough/10-gates.png)
 
 **What you are looking at**
 
-- Five strategies: all at once, rolling, blue/green, canary, feature flag.
+- Four strategies: all at once, rolling, blue/green, canary.
+- A feature flag is a separate tick, because it goes with any strategy. The app notes it; it does not switch the flag.
 - Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.
 - A gate that is not passed or waived shows as a warning. It never stops the release.
 
@@ -345,7 +349,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 
 ## Part 5. Setting up the rules
 
-Set up holds everything around the releases: who owns what, the windows, the bookings, the systems, and how spare time is counted.
+Set up holds everything around the releases: who owns what, how each environment is used, the windows, the bookings, the systems, the gates, and how spare time is counted.
 
 ### 15. Add a repeating maintenance window
 

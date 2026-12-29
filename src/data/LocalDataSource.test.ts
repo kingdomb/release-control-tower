@@ -55,6 +55,17 @@ describe('stored data migration', () => {
     expect(out.dataset.readinessReviews).toEqual([]);
   });
 
+  it('moves a version 6 "feature flag" strategy to the feature-flag tick', () => {
+    const dataset = {
+      ...emptyDataset(),
+      releases: [{ id: 'r', productId: 'p', title: 'T', environmentId: 'e', status: 'planned', changeClass: 'normal', startAt: '2026-10-07T10:00:00.000Z', endAt: '2026-10-07T11:00:00.000Z', strategy: 'feature-flag' }],
+    };
+    const out = migrate({ version: 6, dataset, isDemo: false })!;
+    expect(out.version).toBe(SCHEMA_VERSION);
+    expect(out.dataset.releases[0]).toMatchObject({ featureFlag: true });
+    expect(out.dataset.releases[0]).not.toHaveProperty('strategy');
+  });
+
   it('drops version 1 demo data so the current demo is generated', () => {
     expect(migrate(v1(true))).toBeNull();
   });

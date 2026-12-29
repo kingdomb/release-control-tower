@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+- **Ephemeral environments.** Set up → Environments marks Dev or Staging/UAT as ephemeral (every
+  change gets its own temporary copy), or tick it on a single release. Those releases are left out
+  of the double-booking check and labelled on the timeline, in the release details and on the CAB
+  agenda. Production is always shared. The app records this; it does not create environments.
+- **Feature flag** as an optional tick on a release, with an optional flag name. It goes with any
+  deployment strategy and raises no warning when left blank. The app does not switch flags.
+
+### Changed
+- "Feature flag" is no longer one of the deployment strategies. Releases that had it now have the
+  tick instead and no strategy. Stored data is schema version 7; earlier schedules, data folders
+  and backups upgrade on load.
+
 ## [0.5.0] - 2026-12-28
 
 The readiness review, and what feeds it.
@@ -209,6 +224,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.6.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.6.0
 [0.5.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.5.0
 [0.4.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.4.0
 [0.3.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.3.0
