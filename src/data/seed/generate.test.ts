@@ -5,7 +5,8 @@ import { milestonePlans, usableFloat } from '../../engine/milestones';
 import { rippleEffect } from '../../engine/ripple';
 import { remainingTimedConflicts } from '../../engine/__tests__/fixtures';
 import { uatStatus } from '../uat';
-import { generateSeed, MILESTONES, mondayOf, PLANTED, UAT_GAP } from './generate';
+import { gateStatus } from '../readiness';
+import { GATE_GAP, generateSeed, MILESTONES, mondayOf, PLANTED, UAT_GAP } from './generate';
 
 const ANCHORS = ['2026-03-09', '2026-10-05', '2026-12-21', '2027-06-14'];
 const ZONES = ['UTC', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Pacific/Auckland'];
@@ -20,6 +21,7 @@ const EXPECTED = [
   'guardrail:rel-p4-vault-prod',
   'guardrail:rel-p5-ios-stg',
   'guardrail:rel-p6-payments-prod',
+  'release-gates:rel-p6-payments-prod',
   'time-overlap:rel-p1-checkout-dev,rel-p1-checkout-stg',
   'time-overlap:rel-p2-billing-stg,rel-p2-portal-dev',
   'uat-signoff:rel-m1-payments-prod',
@@ -54,7 +56,7 @@ describe('seed data', () => {
   });
 
   it.each(ANCHORS.flatMap((a) => ZONES.map((z) => [a, z] as const)))(
-    'anchor %s, time zone %s: exactly the nine planted conflicts, each tied to its rule',
+    'anchor %s, time zone %s: exactly the ten planted conflicts, each tied to its rule',
     (anchor, timeZone) => {
       const seeded = generateSeed({ anchor: new Date(`${anchor}T00:00:00Z`) });
       const conflicts = evaluate(seeded, { timeZone, withSuggestions: false });
@@ -62,7 +64,7 @@ describe('seed data', () => {
     },
   );
 
-  it('documents the same nine conflicts it plants', () => {
+  it('documents the same ten conflicts it plants', () => {
     expect(PLANTED.map(signature).sort()).toEqual(EXPECTED);
   });
 
@@ -87,9 +89,9 @@ describe('seed data', () => {
 
   it('covers every rule at least once', () => {
     expect(new Set(PLANTED.map((p) => p.rule))).toEqual(
-      new Set(['time-overlap', 'environment-double-booking', 'guardrail', 'dependency-order', 'completeness', 'uat-signoff']),
+      new Set(['time-overlap', 'environment-double-booking', 'guardrail', 'dependency-order', 'completeness', 'uat-signoff', 'release-gates']),
     );
-    expect(PLANTED).toHaveLength(9);
+    expect(PLANTED).toHaveLength(10);
   });
 
   it('ties planted conflicts to the expected windows and bookings', () => {
@@ -108,7 +110,7 @@ describe('seed data', () => {
         expect(c.suggestions.length).toBeGreaterThanOrEqual(1);
         expect(c.suggestions.length).toBeLessThanOrEqual(3);
         // Missing paperwork and missing UAT sign-off are fixed by doing something, not by moving the release.
-        if (c.rule !== 'completeness' && c.rule !== 'uat-signoff') expect(c.suggestions.some((s) => s.kind === 'reschedule')).toBe(true);
+        if (!['completeness', 'uat-signoff', 'release-gates', 'post-release-review'].includes(c.rule)) expect(c.suggestions.some((s) => s.kind === 'reschedule')).toBe(true);
         for (const sug of c.suggestions) {
           if (sug.kind !== 'reschedule') continue;
           expect(await remainingTimedConflicts(ds, sug.releaseId, sug.startAt, sug.endAt, { timeZone })).toEqual([]);
@@ -164,6 +166,22 @@ describe('seed data', () => {
     expect(new Set(ds.uatJourneys.map((j) => j.releaseId)).size).toBe(prod.length);
   });
 
+  it('records a strategy for every release, and passed gates for every Normal change to Production except the planted one', () => {
+    expect(ds.releases.every((r) => !!r.strategy)).toBe(true);
+    expect(ds.gates.map((g) => g.name)).toEqual(['Accessibility', 'Data privacy', 'Security scan']);
+    const prod = ds.releases.filter((r) => r.changeClass === 'normal' && r.environmentId === 'env-prod');
+    for (const r of prod) {
+      const s = gateStatus(ds, r);
+      expect(s.state, r.id).toBe(r.id === GATE_GAP ? 'pending' : 'passed');
+    }
+    expect(gateStatus(ds, ds.releases.find((r) => r.id === GATE_GAP)!).open.map((g) => g.name)).toEqual(['Security scan']);
+    expect(ds.releases.filter((r) => r.gates).length).toBe(prod.length);
+    expect(ds.readinessReviews).toHaveLength(1);
+    expect(ds.readinessReviews[0]).toMatchObject({ decision: 'delay', decidedBy: 'Change Manager' });
+    // Nothing in the demo has run yet, so no post-release review is owed.
+    expect(ds.releases.some((r) => r.status === 'completed')).toBe(false);
+  });
+
   it('includes an all-day release', () => {
     expect(ds.releases.filter((r) => r.allDay).map((r) => r.id)).toEqual(['rel-allday-observability']);
   });
@@ -181,6 +199,8 @@ describe('seed data', () => {
       ...ds.milestones.map((x) => x.name),
       ...ds.uatJourneys.flatMap((x) => [x.name, x.tester, ...(x.notes ? [x.notes] : [])]),
       ...ds.releases.flatMap((x) => (x.uatSignedOffBy ? [x.uatSignedOffBy] : [])),
+      ...ds.gates.flatMap((x) => [x.name, x.description]),
+      ...ds.readinessReviews.flatMap((x) => [x.label, x.decidedBy, x.notes, ...x.criteria.map((c) => c.name)]),
     ];
     expect([...new Set(names)].sort()).toEqual(
       [
@@ -206,6 +226,14 @@ describe('seed data', () => {
         // user acceptance testing: journeys, testers (roles, not people), and one note
         'Sign in and view account', 'Place an order', 'Take a payment', 'Search and filter', 'Receive a notification', 'Refund an order',
         'Product owner', 'Support lead', 'Finance analyst', 'Card payment declined on the retry step.',
+        // release gates and the recorded go/no-go decision
+        'Accessibility', 'Data privacy', 'Security scan',
+        'Screen-reader, contrast and keyboard checks passed (for example WCAG 2.2 AA).',
+        'Reviewed for exposure of personal data and for the privacy laws that apply.',
+        'Automated code and dependency scans are clean, or findings are accepted.',
+        'For milestone: Checkout relaunch go-live', 'Change Manager', 'One UAT journey failed on Payments API. Decide again once it is retested.',
+        'Support and customer-facing teams are briefed', 'Monitoring and on-call cover are in place',
+        'The rollback has been rehearsed or is proven', 'Communications to users are ready',
       ].filter((v, i, a) => a.indexOf(v) === i).sort(),
     );
 

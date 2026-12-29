@@ -1,9 +1,9 @@
 import Papa from 'papaparse';
 import { useMemo, useRef, useState } from 'react';
 import { applyUatRows, isUatHeader, UAT_LABEL, UAT_RESULTS, uatReleases, uatStatus, uatSummary, type UatState, type UatStatus } from '../data/uat';
-import { dateToUtc, dayKey, formatRange, formatShort, parseDateOnly, toInterval } from '../domain/time';
-import type { Dataset, Id, Release, UatResult } from '../domain/types';
-import { milestonePlans } from '../engine/milestones';
+import { roundName as nameOf, roundsOf } from '../data/rounds';
+import { formatRange, formatShort, toInterval } from '../domain/time';
+import type { Dataset, Id, UatResult } from '../domain/types';
 import { buildUatForm, buildUatSummary, UAT_STATE_LABEL } from '../export/uatWorkbook';
 import { downloadBytes, readXlsx, writeXlsx, XLSX_MIME } from '../export/xlsx';
 
@@ -29,46 +29,13 @@ export function UatChip({ state }: { state: UatState }) {
   return <span className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-xs font-semibold ${TONE[state]}`}>{UAT_STATE_LABEL[state]}</span>;
 }
 
-/** Midnight on the Monday of the week containing `t`, in `timeZone`. */
-function mondayOf(t: number, timeZone: string): number {
-  const [y, m, d] = parseDateOnly(dayKey(t, timeZone))!;
-  const back = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return dateToUtc(new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10), timeZone);
-}
-
-interface Round {
-  id: string;
-  label: string;
-  releases: Release[];
-}
-
-/** Ways of batching releases into a UAT round: everything, one week's releases, or one milestone's. */
-function rounds(ds: Dataset, timeZone: string): Round[] {
-  const all = uatReleases(ds).sort((a, b) => toInterval(a, timeZone).start - toInterval(b, timeZone).start);
-  const out: Round[] = [{ id: 'all', label: `Every release with UAT (${all.length})`, releases: all }];
-  const weeks = new Map<number, Release[]>();
-  for (const r of all) {
-    const monday = mondayOf(toInterval(r, timeZone).start, timeZone);
-    weeks.set(monday, [...(weeks.get(monday) ?? []), r]);
-  }
-  for (const [monday, list] of [...weeks].sort((a, b) => a[0] - b[0])) {
-    out.push({ id: `week:${monday}`, label: `Going out the week of ${formatShort(monday, timeZone).replace(/, \d\d:\d\d$/, '')} (${list.length})`, releases: list });
-  }
-  const ids = new Set(all.map((r) => r.id));
-  for (const plan of milestonePlans(ds, { timeZone })) {
-    const list = all.filter((r) => plan.steps.some((s) => s.releaseId === r.id) && ids.has(r.id));
-    if (list.length) out.push({ id: `ms:${plan.milestone.id}`, label: `For milestone: ${plan.milestone.name} (${list.length})`, releases: list });
-  }
-  return out;
-}
-
 /**
  * A UAT round: the user journeys for a batch of releases going out together, how each went,
  * and who still owes a result. Results arrive by email, in a spreadsheet, or from the
  * organisation's own system, so they can be typed in here, or read in from a file.
  */
 export function UatView({ ds, timeZone, isDemo, onCommit, onOpenRelease, onClose }: Props) {
-  const all = useMemo(() => rounds(ds, timeZone), [ds, timeZone]);
+  const all = useMemo(() => roundsOf(ds, uatReleases(ds), timeZone, 'Every release with UAT'), [ds, timeZone]);
   const [roundId, setRoundId] = useState('all');
   const round = all.find((r) => r.id === roundId) ?? all[0]!;
   const now = useMemo(() => Date.now(), []);
@@ -84,7 +51,7 @@ export function UatView({ ds, timeZone, isDemo, onCommit, onOpenRelease, onClose
   const owed = round.releases
     .flatMap((r) => status.get(r.id)!.journeys.filter((j) => j.result !== 'pass').map((j) => ({ r, j })))
     .sort((a, b) => (a.j.tester || '~').localeCompare(b.j.tester || '~'));
-  const roundName = round.label.replace(/ \(\d+\)$/, '');
+  const roundName = nameOf(round);
   const stamp = new Date(now).toISOString().slice(0, 10);
 
   const setResult = (id: Id, result: UatResult) => {

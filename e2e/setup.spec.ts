@@ -115,7 +115,7 @@ test('bookings can be changed; teams and products renamed and moved', async ({ p
 
   // The new names are used everywhere, and nothing lost its releases or conflicts.
   await expect(page.getByLabel('Team', { exact: true }).locator('option', { hasText: 'Checkout and Cart' })).toHaveCount(1);
-  await expect(panel(page).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: /Conflicts \(10\)/ })).toBeVisible();
   await page.getByRole('button', { name: 'Regular calendar' }).click();
   await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Identity' });
   await expect(page.getByLabel('Product')).toContainText('Card Vault Service');

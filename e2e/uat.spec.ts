@@ -65,7 +65,7 @@ test('UAT: the gap is a warning; results are entered, the release signed off, an
   await drawer.getByRole('button', { name: 'Preview impact' }).click();
   await expect(drawer.getByText(/resolves/)).toContainText('1');
   await drawer.getByRole('button', { name: 'Save changes' }).click();
-  await expect(panel(page).getByRole('heading', { name: /Conflicts \(8\)/ })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
   await expect(panel(page).locator('ol > li', { hasText: 'UAT not signed off' })).toHaveCount(0);
 });
 

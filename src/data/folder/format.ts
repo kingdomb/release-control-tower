@@ -12,6 +12,7 @@ import { validateDataset } from '../import/parse';
  *   guardrails/  windows, bookings
  *   milestones/  milestones
  *   uat/         user acceptance testing journeys and their results
+ *   readiness/   release gates, and the record of go/no-go decisions
  *   dora/        deployment history, baseline settings
  *   backups/     one full copy per day, newest 14 kept
  *
@@ -61,6 +62,8 @@ export const FILES: [string, string, keyof Dataset][] = [
   ['guardrails', 'bookings.json', 'bookings'],
   ['milestones', 'milestones.json', 'milestones'],
   ['uat', 'journeys.json', 'uatJourneys'],
+  ['readiness', 'gates.json', 'gates'],
+  ['readiness', 'reviews.json', 'readinessReviews'],
   ['dora', 'deployments.json', 'deployments'],
   ['dora', 'settings.json', 'dora'],
 ];

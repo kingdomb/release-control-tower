@@ -11,6 +11,9 @@ async function check(page: Page, label: string) {
 }
 
 test.describe('axe accessibility (WCAG 2.2 AA rules)', () => {
+  // Each check scans a whole page; the longer tests here run many of them.
+  test.setTimeout(120_000);
+
   test('desktop: month, week, timeline, environments, regular view', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page);

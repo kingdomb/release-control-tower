@@ -15,6 +15,7 @@ your-folder/
   guardrails/        windows.json, bookings.json
   milestones/        milestones.json
   uat/               journeys.json
+  readiness/         gates.json, reviews.json
   dora/              deployments.json, settings.json
   backups/           one full copy per day (YYYY-MM-DD.json), newest 14 kept
 ```

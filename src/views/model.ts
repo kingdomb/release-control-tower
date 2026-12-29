@@ -52,6 +52,8 @@ export const RULE_LABEL: Record<RuleId, string> = {
   'dependency-order': 'Dependency order',
   completeness: 'Incomplete change request',
   'uat-signoff': 'UAT not signed off',
+  'release-gates': 'Release gate not passed',
+  'post-release-review': 'Post-release review due',
 };
 
 export const WINDOW_LABEL: Record<Window['kind'], string> = {

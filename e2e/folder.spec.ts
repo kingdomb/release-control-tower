@@ -80,6 +80,7 @@ test('live data kept in a folder: saved in sub-folders, reopened, and protected 
   const manifest = JSON.parse(await readFile(page, ['manifest.json']));
   expect(Object.keys(manifest.files).sort()).toEqual([
     'dora/deployments.json', 'dora/settings.json', 'guardrails/bookings.json', 'guardrails/windows.json', 'milestones/milestones.json',
+    'readiness/gates.json', 'readiness/reviews.json',
     'schedule/change-requests.json', 'schedule/dependencies.json', 'schedule/releases.json', 'setup/config-items.json',
     'setup/environments.json', 'setup/products.json', 'setup/settings.json', 'setup/teams.json', 'uat/journeys.json',
   ]);

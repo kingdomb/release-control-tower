@@ -1,6 +1,6 @@
 # Release Control Tower
 
-An **integrated release calendar** that puts every team's releases on one timeline and flags problems before they happen: overlapping work on the same system, double-booked environments, changes inside blackout or freeze windows, releases scheduled before the work they depend on, change requests with no rollback or test plan, and production changes whose user acceptance testing is not signed off. It does not block anything. It flags the problem and suggests the next window that clears every rule.
+An **integrated release calendar** that puts every team's releases on one timeline and flags problems before they happen: overlapping work on the same system, double-booked environments, changes inside blackout or freeze windows, releases scheduled before the work they depend on, change requests with no rollback or test plan, and production changes whose user acceptance testing or release gates are not signed off, and releases that ran without a review afterwards. It does not block anything. It flags the problem and suggests the next window that clears every rule.
 
 Give it a **milestone** (a go-live date and the releases that must be finished for it) and it shows the **critical path**: which releases have no room to slip, how much spare time the others have, and how much of that spare time a freeze or blackout takes away.
 
@@ -43,6 +43,10 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, for everything together, one team, or one product, with a comparison table, a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
 | DORA report as a PDF (all four charts) and as a formatted Excel workbook (summary, by team, by product, weekly, deployments; colour-coded) | DORA metrics → Save as PDF, Export to Excel |
 | UAT tracking: user journeys per release, a round page batching releases going out together, an Excel form for testers that is read back in, CSV/Excel import from other systems, and a summary to attach to the official record | UAT, release details |
+| Readiness review: every release still to go to Production against schedule, paperwork, UAT, gates, deployment and critical path; questions for the room; a recorded go/no-go | Readiness |
+| Release gates (accessibility, privacy, security scan, or your own) with a result and evidence per release | Set up → Gates, release details |
+| Deployment strategy per release (all at once, rolling, blue/green, canary, feature flag) | Release details |
+| Post-release review within 48 hours: what was learned and what will change | Release details, CAB agenda |
 | User guide inside the app, from the same file as the repository copy | User guide |
 
 | | |
@@ -56,7 +60,9 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 
 ![UAT round: totals, journeys per release with results, and results still owed](docs/screenshots/uat.png)
 
-## The six checks
+![Readiness review: each release marked Ready, Check or Not ready on six lines, and what stands in the way](docs/screenshots/readiness.png)
+
+## The eight checks
 
 All checks are pure functions in [`src/engine/`](src/engine), each with unit tests. Times are half-open ranges, so a release that ends at 14:00 does not clash with one that starts at 14:00. All-day items are resolved in the viewer's time zone, including on DST change days.
 
@@ -68,6 +74,8 @@ All checks are pure functions in [`src/engine/`](src/engine), each with unit tes
 | 4 | Dependency order | A release starts before a release it depends on has finished; or releases wait on each other in a circle (reported once, with the link to remove) | High |
 | 5 | Completeness | A Normal or Emergency change has no rollback plan or no test plan | Normal high, Emergency medium |
 | 6 | UAT sign-off | A Normal change to Production has no user acceptance testing signed off | Low (a warning); medium if a journey failed |
+| 7 | Release gates | A Normal change to Production has a gate not yet passed or waived | Low (a warning); medium if a gate failed |
+| 8 | Post-release review | A Normal or Emergency change to Production has run and no review is recorded | Low (a warning); medium if it caused a failure |
 
 **Suggestions.** For rules 1–4 the engine searches forward in 30-minute steps (whole days for all-day items) for up to three slots, a day apart, that clear *every* time-based rule for that release, not just the one that fired. It never moves an upstream release past the releases that depend on it. Completeness conflicts get actions ("Add a rollback plan") because no time slot fixes them.
 

@@ -130,6 +130,29 @@ export function CabAgendaView({ ds, conflicts, timeZone, initialWeekStart, onClo
           )}
         </section>
 
+        <section className="mt-6">
+          <h2 className="font-cond text-xl font-semibold">Post-release reviews</h2>
+          {agenda.reviews.length === 0 ? (
+            <p className="mt-1 text-sm text-ink-soft">No Normal or Emergency change to Production has run this week.</p>
+          ) : (
+            <ul className="mt-2 space-y-2 text-sm">
+              {agenda.reviews.map((v) => (
+                <li key={v.release.id} className="break-inside-avoid">
+                  <strong>{v.release.title}</strong>:{' '}
+                  {v.held ? (
+                    <>
+                      held {v.release.reviewedOn}.{v.lessons ? ` Learned: ${v.lessons}` : ''}
+                      {v.actions ? ` Changing: ${v.actions}` : ''}
+                    </>
+                  ) : (
+                    <span className="font-semibold text-alert">not held yet.</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <section className="mt-6 break-inside-avoid">
           <h2 className="font-cond text-xl font-semibold">Actions and notes</h2>
           <div className="mt-2 h-32 rounded border border-rule" />
@@ -173,7 +196,9 @@ function ChangeTable({ title, items, tz, decision }: { title: string; items: Age
                         {m.floatMs < 0 ? `${m.spare} too late` : `${m.spare} spare`}
                       </div>
                     ))}
+                    {c.strategy && <div className="text-ink-soft">Deployment: {c.strategy}</div>}
                     {c.uat && <div className={c.uat.ok ? 'text-ink-soft' : 'font-semibold'}>UAT: {c.uat.text}</div>}
+                    {c.gates && <div className={c.gates.ok ? 'text-ink-soft' : 'font-semibold'}>Gates: {c.gates.text}</div>}
                     {c.conflictCount > 0 && (
                       <div className="font-semibold text-alert">
                         {c.conflictCount} conflict{c.conflictCount > 1 ? 's' : ''}

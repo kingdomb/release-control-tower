@@ -65,6 +65,46 @@ export interface Release extends Timed {
   uatSignedOffOn?: string;
   /** This release does not need user acceptance testing, so its absence is not flagged. */
   uatNotNeeded?: boolean;
+  /** How the change is put into the environment. */
+  strategy?: DeployStrategy;
+  /** Result for each release gate, by gate id. A gate with no entry has not been passed yet. */
+  gates?: Record<Id, GateResult>;
+  /** The post-release review: when it was held (YYYY-MM-DD), what was learned, and what will change. */
+  reviewedOn?: string;
+  reviewLessons?: string;
+  reviewActions?: string;
+}
+
+export type DeployStrategy = 'all-at-once' | 'rolling' | 'blue-green' | 'canary' | 'feature-flag';
+
+export type GateStatus = 'pending' | 'passed' | 'failed' | 'waived';
+export interface GateResult {
+  status: GateStatus;
+  /** Where the evidence is: a report, a ticket, a scan run. */
+  reference?: string;
+}
+
+/** Something every Normal change to Production must pass before it goes, such as a security scan. */
+export interface Gate {
+  id: Id;
+  name: string;
+  description: string;
+}
+
+/** A go/no-go decision taken on a batch of releases, kept as a record. */
+export interface ReadinessReview {
+  id: Id;
+  /** Which batch it was about, in words, e.g. "For milestone: Checkout relaunch go-live". */
+  label: string;
+  decision: 'go' | 'no-go' | 'delay';
+  decidedBy: string;
+  /** ISO 8601 instant. */
+  decidedAt: string;
+  notes: string;
+  /** The questions put to the room and how each was answered. */
+  criteria: { name: string; met: boolean }[];
+  /** How the releases stood when the decision was taken. */
+  summary: { releases: number; ready: number; attention: number; notReady: number };
 }
 
 export type UatResult = 'pass' | 'fail' | 'blocked' | 'not-run';
@@ -185,7 +225,9 @@ export type RuleId =
   | 'guardrail'
   | 'dependency-order'
   | 'completeness'
-  | 'uat-signoff';
+  | 'uat-signoff'
+  | 'release-gates'
+  | 'post-release-review';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -238,6 +280,8 @@ export interface Dataset {
   dora: DoraSettings;
   settings: Settings;
   uatJourneys: UatJourney[];
+  gates: Gate[];
+  readinessReviews: ReadinessReview[];
 }
 
 export const emptyDataset = (): Dataset => ({
@@ -255,4 +299,6 @@ export const emptyDataset = (): Dataset => ({
   dora: { trackingStart: null, baseline: null },
   settings: defaultSettings(),
   uatJourneys: [],
+  gates: [],
+  readinessReviews: [],
 });

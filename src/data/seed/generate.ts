@@ -3,7 +3,7 @@
  * Nothing here refers to a real employer, client, or person.
  *
  * Layout: 15 teams, 22 products, 3 environments, 80 releases over 8 weeks starting on
- * `anchor` (a Monday, 00:00 UTC). Nine conflicts are planted on purpose (PLANTED below).
+ * `anchor` (a Monday, 00:00 UTC). Ten conflicts are planted on purpose (PLANTED below).
  * Three milestones (MILESTONES below) each show a different state: tight, on track with spare
  * time that a freeze eats into, and late. Every other release is placed with the rule engine
  * so it cannot create a conflict.
@@ -125,6 +125,8 @@ export function mondayOf(date: Date): Date {
 
 /** The one release whose user acceptance testing is not finished. Every other Normal change to Production is signed off. */
 export const UAT_GAP = 'rel-m1-payments-prod';
+/** The one release with a release gate still open. Every other Normal change to Production has passed all three. */
+export const GATE_GAP = 'rel-p6-payments-prod';
 
 export interface PlantedConflict {
   rule: RuleId;
@@ -133,7 +135,7 @@ export interface PlantedConflict {
   description: string;
 }
 
-/** The nine conflicts the seed must produce, no more and no fewer. */
+/** The ten conflicts the seed must produce, no more and no fewer. */
 export const PLANTED: PlantedConflict[] = [
   {
     rule: 'time-overlap',
@@ -182,6 +184,11 @@ export const PLANTED: PlantedConflict[] = [
     rule: 'uat-signoff',
     releaseIds: [UAT_GAP],
     description: 'Payments API goes to Production with one UAT journey failed, one not run, and no sign-off.',
+  },
+  {
+    rule: 'release-gates',
+    releaseIds: [GATE_GAP],
+    description: 'Payments API 4.0 goes to Production with its security scan not yet passed.',
   },
 ];
 
@@ -463,6 +470,12 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     dora: { trackingStart: iso(history.trackedStart), baseline: null },
     settings: defaultSettings(),
     uatJourneys: [],
+    gates: [
+      { id: 'gate-accessibility', name: 'Accessibility', description: 'Screen-reader, contrast and keyboard checks passed (for example WCAG 2.2 AA).' },
+      { id: 'gate-privacy', name: 'Data privacy', description: 'Reviewed for exposure of personal data and for the privacy laws that apply.' },
+      { id: 'gate-security', name: 'Security scan', description: 'Automated code and dependency scans are clean, or findings are accepted.' },
+    ],
+    readinessReviews: [],
   };
   for (const r of fixed) {
     const cr = changeRequestFor(c, r);
@@ -484,7 +497,42 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
     previousInChain = placed;
   }
   uatFor(ds);
+  readinessFor(c, ds);
   return ds;
+}
+
+const PROD_STRATEGIES = ['blue-green', 'canary', 'feature-flag', 'rolling'] as const;
+
+/**
+ * How each release is deployed, gate results for every Normal change to Production (all
+ * passed except one gate on GATE_GAP), and one recorded go/no-go decision. By position, not
+ * by the PRNG, so adding this moved no release.
+ */
+function readinessFor(c: Ctx, ds: Dataset): void {
+  const prod = new Set(ds.environments.filter((e) => e.kind === 'prod').map((e) => e.id));
+  ds.releases.forEach((r, n) => {
+    r.strategy = prod.has(r.environmentId) ? PROD_STRATEGIES[n % PROD_STRATEGIES.length]! : n % 3 === 0 ? 'all-at-once' : 'rolling';
+    if (r.changeClass !== 'normal' || !prod.has(r.environmentId)) return;
+    r.gates = Object.fromEntries(
+      ds.gates.map((g, i) => [g.id, r.id === GATE_GAP && g.id === 'gate-security' ? { status: 'pending' as const } : { status: 'passed' as const, reference: `GATE-${2000 + n * 3 + i}` }]),
+    );
+  });
+  // An early readiness check on the Checkout relaunch, held last week: put back, because UAT had a failure.
+  ds.readinessReviews.push({
+    id: 'review-1',
+    label: 'For milestone: Checkout relaunch go-live',
+    decision: 'delay',
+    decidedBy: 'Change Manager',
+    decidedAt: iso(at(c, -1, 3, 15)),
+    notes: 'One UAT journey failed on Payments API. Decide again once it is retested.',
+    criteria: [
+      { name: 'Support and customer-facing teams are briefed', met: true },
+      { name: 'Monitoring and on-call cover are in place', met: true },
+      { name: 'The rollback has been rehearsed or is proven', met: true },
+      { name: 'Communications to users are ready', met: false },
+    ],
+    summary: { releases: 3, ready: 2, attention: 0, notReady: 1 },
+  });
 }
 
 const UAT_JOURNEYS = ['Sign in and view account', 'Place an order', 'Take a payment', 'Search and filter', 'Receive a notification', 'Refund an order'];
