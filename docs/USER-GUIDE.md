@@ -4,6 +4,79 @@ This guide explains how to use the app, in plain terms, and is honest about what
 
 New to the tool? Start with the walkthrough instead: the repository file `docs/WALKTHROUGH.md` tours everything in order with a picture for every step, and `docs/walkthrough/walkthrough.mp4` is the same tour as a short video.
 
+## Index
+
+Looking for something? Find it in the left column and select the link.
+
+| Looking for | Go to |
+| --- | --- |
+| Accessibility and keyboard use | [Keyboard and accessibility](#keyboard-and-accessibility) |
+| Adding a release | [Adding and removing releases](#adding-and-removing-releases) |
+| Attention list (what to look at today) | [Needs attention](#needs-attention) |
+| Backup: download everything | [Getting the schedule out](#getting-the-schedule-out) |
+| Backup: recover after a folder is lost | [Getting your data back after a loss](#getting-your-data-back-after-a-loss) |
+| Backup: restore from the folder | [Restoring a backup from the folder](#restoring-a-backup-from-the-folder) |
+| Baseline for DORA | [The baseline](#the-baseline) |
+| Blackout, freeze, maintenance window | [Windows](#windows) |
+| Blue/green, canary, rolling | [Deployment strategy](#deployment-strategy) |
+| Booking an environment | [Bookings](#bookings) |
+| CAB agenda | [The weekly CAB agenda](#the-weekly-cab-agenda) |
+| Calendar file for Outlook or Google (.ics) | [Sending the calendar to Outlook or Google Calendar](#sending-the-calendar-to-outlook-or-google-calendar) |
+| Change request (rollback plan, test plan) | [Release details](#release-details) |
+| Checks the app runs | [The eight checks](#the-eight-checks) |
+| Circular dependencies | [Circular dependencies](#circular-dependencies) |
+| Conflict: reading and fixing one | [Fixing a conflict](#fixing-a-conflict) |
+| Critical path | [Critical path](#critical-path) |
+| CSV: importing a schedule | [Bringing in your own schedule](#bringing-in-your-own-schedule) |
+| Deleting a release | [Deleting a release](#deleting-a-release) |
+| Demo data, and clearing it | [Using it for real](#using-it-for-real) |
+| Dependencies between releases | [Release details](#release-details) |
+| Deployment not on the calendar (hotfix) | [A deployment that was not on the calendar](#a-deployment-that-was-not-on-the-calendar) |
+| Deployment strategy | [Deployment strategy](#deployment-strategy) |
+| DORA by team or product | [Everything together, one team, or one product](#everything-together-one-team-or-one-product) |
+| DORA metrics | [DORA metrics](#dora-metrics) |
+| Environments tab in Set up | [Environments](#environments) |
+| Environments: shared or ephemeral | [Shared and ephemeral environments](#shared-and-ephemeral-environments) |
+| Ephemeral environment | [Shared and ephemeral environments](#shared-and-ephemeral-environments) |
+| Excel and PDF reports | [Getting a summary out](#getting-a-summary-out) |
+| Excel form for UAT testers | [Getting results in, three ways](#getting-results-in-three-ways) |
+| Feature flag | [Feature flag](#feature-flag) |
+| Folder storage | [Keeping your data in a folder](#keeping-your-data-in-a-folder) |
+| Gates: recording results | [Release gates](#release-gates) |
+| Gates: setting them up | [Gates](#gates) |
+| Go live | [Using it for real](#using-it-for-real) |
+| Go/no-go decision | [Taking the decision](#taking-the-decision) |
+| Import a schedule | [Bringing in your own schedule](#bringing-in-your-own-schedule) |
+| Import UAT results | [Getting results in, three ways](#getting-results-in-three-ways) |
+| Limitations | [Limitations](#limitations) |
+| Milestone status (on track, tight, late) | [Milestone status](#milestone-status) |
+| Milestones | [Milestones and the critical path](#milestones-and-the-critical-path) |
+| Moving a release to try it (What-if) | [Trying a change first (What-if)](#trying-a-change-first-what-if) |
+| Needs attention | [Needs attention](#needs-attention) |
+| Needs attention: clearing a line | [Clearing a line](#clearing-a-line) |
+| Outcome of a release (how it went) | [Where the numbers come from](#where-the-numbers-come-from) |
+| Post-release review | [Post-release review](#post-release-review) |
+| Products and teams | [Teams and products](#teams-and-products) |
+| Readiness review | [The readiness review](#the-readiness-review) |
+| Release details, every field | [Release details](#release-details) |
+| Renaming a team or product | [Teams and products](#teams-and-products) |
+| Repeating windows | [Windows](#windows) |
+| Restore | [Restoring a backup from the folder](#restoring-a-backup-from-the-folder) |
+| ServiceNow results | [Getting results in, three ways](#getting-results-in-three-ways) |
+| Spare time | [Spare time](#spare-time) |
+| Strip colours and marks | [Reading a strip](#reading-a-strip) |
+| Systems releases touch | [Systems](#systems) |
+| Teams and products | [Teams and products](#teams-and-products) |
+| UAT: getting results in | [Getting results in, three ways](#getting-results-in-three-ways) |
+| UAT: recording on a release | [Recording UAT on a release](#recording-uat-on-a-release) |
+| UAT: the round page | [The UAT round page](#the-uat-round-page) |
+| UAT: the warning | [The warning](#the-warning) |
+| Undo | [Deleting a release](#deleting-a-release) |
+| Views (month, week, timeline, environments) | [The four views](#the-four-views) |
+| What-if | [Trying a change first (What-if)](#trying-a-change-first-what-if) |
+| Words used (glossary) | [Words used in this guide](#words-used-in-this-guide) |
+| Working hours for spare time | [Working time](#working-time) |
+
 ## What the app is for
 
 Many teams ship software changes ("releases") into the same systems. Release Control Tower puts every team's releases on one calendar and warns you about clashes before they happen.
@@ -164,7 +237,26 @@ The What-if box then shows:
 
 - **New release** (toolbar) adds one. Choose an existing team and product, or choose **New team…** or **New product…** and type a name. The three environments (Dev, Staging/UAT, Production) are created the first time you use them.
 - After you add it, its details open so you can fill in the rest.
-- **Delete release**, at the bottom of the release details, removes it along with its links to other releases. **Undo** brings it back.
+### Deleting a release
+
+1. Select the release on the calendar or the timeline. Its details open.
+2. Scroll to the bottom of the details.
+3. Select **Delete release**, the red button on the right. There is no second question.
+4. The details close and the release is gone from every view.
+5. If that was a mistake, select **Undo**, on the **Last change** line above the calendar or in the header.
+
+What goes with it:
+
+- Its change request, its UAT journeys, and its links to other releases ("waits for", in both directions).
+- Its place on any milestone. The milestone's spare time and critical path are worked out again.
+- Any conflict it was part of.
+
+What to use instead:
+
+- **A release that was called off:** set **Status** to Cancelled. It stays on record, stops being checked, and is not counted as a deployment.
+- **A release that ran:** set **Status** to Completed. Deleting it would remove it from the DORA metrics.
+
+Undo works until the page is reloaded.
 
 ## Set up: teams, environments, windows, bookings, systems, gates, working time and your data
 
@@ -306,6 +398,31 @@ Good to know:
 
 The repository file `docs/FOLDER-STORAGE.md` has the full details, including how to lock the folder down on Linux.
 
+### Restoring a backup from the folder
+
+The folder keeps its own dated copy every day, in `backups`, 14 days deep. You use it when the app refuses to load the folder.
+
+When that happens, the app opens on a page headed **This folder was changed outside the app** in place of the calendar. It lists each changed file by name, for example `schedule/releases.json`. Nothing has been loaded and nothing has been overwritten.
+
+1. Read the list of changed files.
+2. Choose one of the buttons:
+
+| Button | What it does | Use it when |
+| --- | --- | --- |
+| **Restore the backup from <date> (N releases)** | Puts back the newest backup that is intact, and reseals the folder | You did not make the change, or you are not sure |
+| **Accept the changed files** | Keeps the files as they are now and reseals the folder | You made the change on purpose and it is correct |
+| **Use browser storage instead** | Leaves the folder untouched and goes back to the copy kept in this browser | You want to look at the folder yourself before deciding |
+
+3. The calendar opens. A green line confirms "Restored the backup…".
+4. Check the last few changes you made. Anything saved after that backup was taken is not in it.
+
+Good to know:
+
+- The button names the backup's date and how many releases it holds, so you can see what you are getting before you choose.
+- If it reads **No intact backup to restore**, every backup in the folder is damaged too. Use a copy kept elsewhere: see Getting your data back after a loss.
+- The page headed **This folder was saved by another browser** is different. The files are intact; this browser just cannot check the seal. Select **Trust this folder**.
+- You cannot pick an older backup from this page. To go back further, use the root-owned daily copy (`sudo rct-restore <date>`) or the GitHub history.
+
 ## Getting your data back after a loss
 
 What you can recover depends on where the data was kept.
@@ -436,12 +553,42 @@ Releases to Dev or Staging/UAT never count, and neither does a release that is s
 
 ### The baseline
 
-A baseline is what your figures are compared with. Select **Baseline settings** on the DORA page to open it (it is folded away once a baseline exists):
+A baseline is what your figures are compared with: how things were before you started tracking.
 
-- **Tracking began on:** deployments from this date are "tracked". Leave it blank to track everything you record.
-- **The four figures:** type what they were before you began, if you know them. Fill in all four or none.
+To set it:
 
-If you leave the figures blank and you have deployments from before the tracking date, those earlier deployments are the baseline instead.
+1. Select **DORA metrics** in the header.
+2. Scroll to **Baseline settings** and select **Show**. (It is already open on a schedule with no baseline.)
+3. **Tracking began on:** choose the date from which deployments count as "tracked". Leave it blank to track everything you record.
+4. Type the four starting figures, if you know them: **Deployments per week**, **Lead time, in days**, **Failure rate, %**, and **Time to recovery, in hours**. Fill in all four or none.
+5. Select **Save baseline settings**.
+
+What happens next:
+
+- Each tile shows your tracked figure, the baseline, and **Better** or **Worse**.
+- On the bar graph, grey bars are baseline weeks and blue bars are tracked weeks.
+- If you leave the four figures blank and you have deployments from before the tracking date, those earlier deployments become the baseline instead.
+- With no figures and no earlier deployments there is nothing to compare with, and the tiles say so.
+
+Where to get the starting figures: count last quarter's production deployments and divide by the weeks; take the incidents caused by changes as a share of those deployments; ask the teams for a typical time from first commit to production and a typical time to restore service. Rough figures are fine. They only set the starting line.
+
+### A deployment that was not on the calendar
+
+There is no separate form for adding a deployment. A deployment is a Production release marked Completed, so add it as one:
+
+1. Select **New release**.
+2. Type a title, for example "Payments hotfix 4.0.1".
+3. Choose the team and product, and **Production** as the environment.
+4. Choose the change class. An urgent fix is **Emergency**.
+5. Set **Begins** and **Finishes** to when it really ran, even though that is in the past.
+6. Select **Add release**. Its details open.
+7. Set **Status** to **Completed**.
+8. Under **How it went**, fill in **Work began**. If it caused a failure, tick the box and fill in **Service restored**.
+9. Select **Preview impact**, then **Save changes**.
+
+The DORA page counts it straight away. It also appears under **Needs attention** as owing a post-release review, because Normal and Emergency changes to Production always do.
+
+To load many past deployments at once, use **Import** with a JSON file that has a `deployments` list (**Download JSON template** shows the shape). Each needs an `id`, the time it reached production as `at`, `failed` as true or false, and `leadTimeHours` as a number or null. Add `productId` so it counts for a team and product.
 
 ### Everything together, one team, or one product
 
@@ -501,11 +648,53 @@ Select **UAT** in the header. A round is a batch of releases going out together.
 
 ### Getting results in, three ways
 
-- **By email or in conversation:** type them in, on the UAT page or in the release details.
-- **In a spreadsheet:** select **Download form for testers**. It is an Excel file listing every journey in the round, with a drop-down for the result. Send it out. When it comes back, select **Import results** and choose the file. Only rows that changed are counted.
-- **From your organisation's system:** export the records as CSV or Excel and select **Import results**. The app recognises common column names (Number, Short description, State, Assigned to, Parent) and common words for results (Closed Complete is a pass, Closed Incomplete is a fail, Work in progress is not run).
+All three start on the **UAT** page (select **UAT** in the header) with the round chosen at the top.
 
-How a row is matched: by its Journey ID if it has one; otherwise by the journey's name, with the release if the name is used more than once. A row that names a release in your schedule and a journey you had not listed adds that journey. Any row that cannot be used is listed with its row number and the reason; the rest are still applied.
+**1. Typed in, when a result reaches you by email or in conversation**
+
+1. Find the release's box and the journey's row.
+2. Choose the result in the **Result** drop-down on that row: Pass, Fail, Blocked or Not run.
+3. It is saved at once. The totals at the top update.
+4. To add the tester, the date, a reference or notes, select **Open release** on that box and fill them in under **User acceptance testing (UAT)**.
+
+**2. The Excel form, when testers fill in a spreadsheet**
+
+1. Select **Download form for testers**. You get `uat-form-<date>.xlsx` with one row per journey in the round.
+2. Send it to the testers, or put it on a shared drive.
+3. Testers fill in five columns: **Tester**, **Result** (a drop-down: Pass, Fail, Blocked, Not run), **Tested on**, **Reference** and **Notes**. The other four columns (Journey ID, Release, Scheduled, Journey) tell them what to test. They must leave the **Journey ID** column alone: it is how each row finds its journey again.
+4. When it comes back, select **Import results** and choose the file.
+5. Read the green line: for example "2 results updated from "uat-form-filled.xlsx"". Only rows that changed are counted.
+
+**3. A file from your organisation's system, such as ServiceNow**
+
+1. In that system, export the test tasks as CSV or Excel. Include the task number, its short description, its state, who it is assigned to, and its parent (the release).
+2. Select **Import results** and choose the file.
+3. Read the line that follows. It says how many results were updated, how many new journeys were added, and lists every row it could not use with the row number and the reason.
+
+What the app recognises in such a file:
+
+| In your file | Read as |
+| --- | --- |
+| Number | Reference |
+| Short description | The journey's name |
+| State | Result |
+| Assigned to | Tester |
+| Parent | The release, by its title |
+| Closed Complete | Pass |
+| Closed Incomplete | Fail |
+| Work in progress, Open, Pending | Not run |
+
+The column names and state words are the common ServiceNow defaults. They are a best guess: if your system uses others, rename the columns in the file to the ones above before importing.
+
+How a row is matched, for both kinds of file:
+
+- By its **Journey ID** if it has one.
+- Otherwise by the journey's name, together with the release if that name is used more than once.
+- A row that names a release in your schedule and a journey you had not listed **adds** that journey.
+- A row that matches nothing is listed as not used. The rest are still imported.
+- A file with no recognisable results table is refused with "No results table was found".
+
+**Undo** takes back an import.
 
 ### Getting a summary out
 

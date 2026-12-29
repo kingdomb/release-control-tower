@@ -29,8 +29,10 @@ function inline(text: string): ReactNode[] {
       const external = /^https?:\/\//.test(href);
       // Only web links and in-page anchors; anything else is shown as its text.
       if (!external && !href.startsWith('#')) return <span key={i}>{link[1]}</span>;
+      // The guide's own headings carry a "guide-" prefix here, so "#bookings" (which is what works on GitHub) is pointed at it.
+      const to = external || href.startsWith('#guide-') ? href : `#guide-${href.slice(1)}`;
       return (
-        <a key={i} href={href} className="text-approach underline underline-offset-2" {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+        <a key={i} href={to} className="text-approach underline underline-offset-2" {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
           {link[1]}
         </a>
       );

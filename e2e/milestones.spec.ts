@@ -152,6 +152,11 @@ test('the user guide opens in the app, lists its limitations, and returns to the
   await expect(page.getByRole('heading', { level: 2, name: 'Limitations' })).toBeInViewport();
   await expect(page.getByText('Working time knows nothing about public holidays or leave.')).toBeVisible();
   await page.screenshot({ path: 'qa-output/user-guide.png' });
+  // The index at the top goes straight to a section.
+  const index = page.getByRole('table').filter({ hasText: 'Looking for' });
+  await index.getByRole('link', { name: 'Restoring a backup from the folder' }).first().click();
+  await expect(page.getByRole('heading', { level: 3, name: 'Restoring a backup from the folder' })).toBeInViewport();
+  await expect(page).toHaveURL(/#guide-restoring-a-backup-from-the-folder$/);
   await page.getByRole('button', { name: 'Back to calendar' }).click();
   await expect(page.getByRole('complementary', { name: 'Conflict panel' })).toBeVisible();
 });

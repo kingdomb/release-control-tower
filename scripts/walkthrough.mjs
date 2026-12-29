@@ -7,8 +7,9 @@
 // The tour below is the single source for all three: each step says what to do, runs it in a
 // real browser against the demo data, takes the picture, and carries the words that go with it.
 import { chromium } from '@playwright/test';
+import ExcelJS from 'exceljs';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BASE = process.env.BASE ?? 'http://localhost:4173/release-control-tower/';
@@ -29,6 +30,8 @@ const context = await browser.newContext({
   ...(VIDEO ? { recordVideo: { dir: OUT, size: SIZE } } : {}),
 });
 const page = await context.newPage();
+// The recording starts with the page, so times measured from here are times in the video.
+const T0 = Date.now();
 await page.clock.setFixedTime(NOW);
 
 // ---------- helpers ----------
@@ -374,8 +377,42 @@ const tour = [
           await point(row.locator('[data-ready-item="strategy"]'));
           await pause(700);
         },
+      },
+      {
+        id: 'delete',
+        title: 'Delete a release',
+        doThis: ['Open the release. Here, select **Open release** beside “Loyalty API 1.0 → Production”. From the calendar you would select its strip.', 'Scroll to the very bottom of the release details.', 'Select **Delete release**, the red button on the right.', 'There is no second question. The details close and the release is gone from every view.'],
+        see: ['The red **Delete release** button, apart from the others so it is not hit by accident.', 'Deleting takes with it the change request, the UAT journeys, and its links to other releases.', 'Any milestone it was on is worked out again without it.', 'For a release that was called off, set **Status** to **Cancelled** instead: it stays on record and stops being checked.', 'For a release that ran, never delete it: set **Status** to **Completed**, or it drops out of the DORA metrics.'],
+        why: 'A calendar fills up with entries made by mistake or duplicated in an import. Removing them keeps the conflict list about real work. But deleting a real release erases history, so cancelled and completed are statuses, not deletions.',
+        say: 'I delete only what was entered in error. Anything that was really planned is cancelled or completed, so the record of what happened stays intact.',
+        run: async () => {
+          await click(page.locator('[data-ready-release]').filter({ hasText: 'Loyalty API 1.0' }).getByRole('button', { name: 'Open Loyalty API 1.0 → Production' }));
+          const d = page.getByRole('dialog');
+          const del = d.getByRole('button', { name: 'Delete release' });
+          await del.scrollIntoViewIfNeeded();
+          await point(del);
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.mouse.move(300, 300);
+          await pause(700);
+        },
         after: async () => {
-          await click(page.getByRole('button', { name: 'Back to calendar' }));
+          await page.getByRole('dialog').getByRole('button', { name: 'Delete release' }).click();
+          await page.getByRole('dialog').waitFor({ state: 'detached' });
+        },
+      },
+      {
+        id: 'delete-undo',
+        title: 'Undo the deletion',
+        doThis: ['Read the **Last change** line above the calendar. It names the release that was deleted.', 'Select **Undo**, on that line or in the header.', 'The release is back, with its change request, UAT journeys and links.'],
+        see: ['“Last change: Delete …” with an **Undo** button.', 'The conflict count has changed, because the deleted release is no longer checked.', 'Undo steps back through every change made since the page was loaded, newest first.', 'After the page is reloaded there is nothing to undo. Take a backup with **Download all data** before a big clean-up.'],
+        why: 'A delete button with no undo makes people afraid to tidy up. One step back is what makes it safe.',
+        say: 'Every destructive action in my process has a way back, whether that is an undo, a rollback plan or a restore.',
+        run: async () => {
+          await point(header('Undo'));
+          await pause(800);
+        },
+        after: async () => {
+          await click(header('Undo'));
         },
       },
     ],
@@ -687,6 +724,75 @@ const tour = [
           await pick(page.getByLabel('Round', { exact: true }), { label: options.find((t) => t.startsWith('For milestone: Checkout relaunch')) });
           await pause(800);
         },
+      },
+      {
+        id: 'uat-typed',
+        title: 'UAT results, way 1: type one in',
+        doThis: ['Use this when a result reaches you by email or in conversation.', 'On the **UAT** page, find the release’s box and the journey’s row.', 'Choose the result in the **Result** drop-down on that row: Pass, Fail, Blocked or Not run.', 'It is saved at once. There is no save button.', 'For the tester, date, reference or notes, select **Open release** on that box and fill them in under **User acceptance testing (UAT)**.'],
+        see: ['One box per release in the round, with its journeys listed.', 'A drop-down on every row.', 'The totals at the top change as soon as you choose.', 'The release’s status line changes too, for example from “1 failed” to “waiting for sign-off”.'],
+        why: 'Most results arrive as a one-line email. If recording one takes more than a click, it does not get recorded, and the release manager is back to keeping a private list.',
+        say: 'I record every UAT result the moment I hear it, in one place, so the status I report is the status that is true.',
+        run: async () => {
+          const box = page.locator('[data-uat-release="rel-m1-payments-prod"]');
+          await box.scrollIntoViewIfNeeded();
+          const sel = box.getByRole('combobox').nth(1);
+          await pick(sel, 'pass');
+          await box.scrollIntoViewIfNeeded();
+          await pause(700);
+        },
+      },
+      {
+        id: 'uat-form',
+        title: 'UAT results, way 2: send testers an Excel form',
+        doThis: ['Use this when several testers fill in a spreadsheet.', 'On the **UAT** page, select **Download form for testers**. You get a file named `uat-form-<date>.xlsx`.', 'Send it to the testers or put it on a shared drive.', 'They fill in **Tester**, **Result** (a drop-down), **Tested on**, **Reference** and **Notes**. They leave **Journey ID** alone.', 'When it comes back, select **Import results** and choose the file.', 'Read the green line that appears.'],
+        see: ['“2 results updated from “uat-form-filled.xlsx”.”', 'Only rows that changed are counted, so importing the same file twice changes nothing.', 'The journeys now show the tester, the date and the reference from the file.', 'The form has one row per journey in the round you chose, so choose the round first.', '**Undo** takes back an import.'],
+        why: 'Business testers will not log in to a release tool, but they will fill in a spreadsheet. A form that goes out and comes back in without retyping removes the slowest, most error-prone part of UAT.',
+        say: 'I give testers a form they already know how to use, and read it back in, so results are captured without anyone retyping them.',
+        run: async () => {
+          const wait = page.waitForEvent('download');
+          await click(page.getByRole('button', { name: 'Download form for testers' }));
+          const file = join(OUT, 'uat-form.tmp.xlsx');
+          await (await wait).saveAs(file);
+          // What two testers would send back.
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.readFile(file);
+          let n = 0;
+          wb.worksheets[0].eachRow((row) => {
+            const id = String(row.getCell(1).value ?? '');
+            if (!id.startsWith('uat-') || n >= 2) return;
+            n += 1;
+            row.getCell(5).value = n === 1 ? 'Alex' : 'Priya';
+            row.getCell(6).value = 'Pass';
+            row.getCell(7).value = '2026-10-22';
+            row.getCell(8).value = `TASK004${n}`;
+            row.getCell(9).value = 'Tested on the staging build';
+          });
+          const filled = Buffer.from(await wb.xlsx.writeBuffer());
+          unlinkSync(file);
+          await point(page.getByRole('button', { name: 'Import results' }));
+          await page.getByLabel('Results file').setInputFiles({ name: 'uat-form-filled.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: filled });
+          await page.getByRole('status').filter({ hasText: 'uat-form-filled.xlsx' }).scrollIntoViewIfNeeded();
+          await pause(900);
+        },
+      },
+      {
+        id: 'uat-system',
+        title: 'UAT results, way 3: import from ServiceNow or another system',
+        doThis: ['Use this when testing is tracked as tasks in your organisation’s system.', 'In that system, export the test tasks as CSV or Excel. Include the number, short description, state, who it is assigned to, and the parent (the release).', 'On the **UAT** page, select **Import results** and choose the file.', 'Read the line that appears. It counts what was updated and added, and lists any row it could not use.'],
+        see: ['“0 results updated, 1 new journey added from “servicenow.csv”. 1 row could not be used:” followed by the row number and the reason.', '**Number** is read as the reference, **Short description** as the journey, **State** as the result, **Assigned to** as the tester, **Parent** as the release.', '**Closed Complete** is a pass, **Closed Incomplete** a fail, **Work in progress** not run.', 'A row naming a release in your schedule and a journey you had not listed adds that journey.', 'A row that matches no release is listed and skipped. The rest are still imported.', 'These column names are common ServiceNow defaults and are a best guess. If yours differ, rename the columns in the file first.'],
+        why: 'When the organisation already tracks testing in a system of record, the release calendar should read from it, not ask people to enter results twice.',
+        say: 'Where UAT lives in ServiceNow I import the task export, so the calendar reflects the system of record and I can still see at a glance what is unsigned.',
+        run: async () => {
+          const csv = [
+            'Number,Short description,State,Assigned to,Parent',
+            'TASK0050,Check the receipt email,Closed Incomplete,Jo,Payments API 4.1 → Production',
+            'TASK0051,Something unrelated,Closed Complete,Jo,Not a release',
+          ].join('\n');
+          await point(page.getByRole('button', { name: 'Import results' }));
+          await page.getByLabel('Results file').setInputFiles({ name: 'servicenow.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+          await page.getByRole('status').filter({ hasText: 'servicenow.csv' }).scrollIntoViewIfNeeded();
+          await pause(900);
+        },
         after: async () => {
           await click(page.getByRole('button', { name: 'Back to calendar' }));
         },
@@ -799,8 +905,61 @@ const tour = [
           await page.getByRole('heading', { name: 'Compare' }).scrollIntoViewIfNeeded();
           await pause(800);
         },
+      },
+      {
+        id: 'dora-baseline',
+        title: 'Set the DORA baseline',
+        doThis: ['On the **DORA metrics** page, scroll to **Baseline settings** and select **Show**.', '**Tracking began on:** choose the date from which deployments count as tracked.', 'Type the four starting figures: **Deployments per week**, **Lead time, in days**, **Failure rate, %**, **Time to recovery, in hours**.', 'Fill in all four or none.', 'Select **Save baseline settings**.'],
+        see: ['The tiles now compare your tracked figures with these numbers and say **Better** or **Worse**.', 'On the bar graph, grey bars are baseline weeks and blue bars are tracked weeks.', 'If you leave the four figures blank, deployments from before the tracking date are used as the baseline instead.', 'To get starting figures: count last quarter’s production deployments and divide by the weeks; take change-caused incidents as a share of them; ask teams for a typical commit-to-production time and a typical time to restore.', 'Rough figures are fine. They only set the starting line.'],
+        why: 'A metric with nothing to compare against is just a number. The baseline is what turns “we deploy 4.5 times a week” into “we deploy 60% more often than before”.',
+        say: 'Before changing a process I fix the baseline, so that months later I can show the improvement in numbers, not opinion.',
+        run: async () => {
+          const box = page.locator('details').filter({ has: page.getByText('Baseline settings', { exact: true }) }).last();
+          await box.scrollIntoViewIfNeeded();
+          if (!(await box.evaluate((el) => el.open))) await click(box.locator('summary'));
+          await fill(page.getByLabel('Deployments per week'), '2.5');
+          await fill(page.getByLabel('Lead time, in days'), '6');
+          await fill(page.getByLabel('Failure rate, %'), '30');
+          await fill(page.getByLabel('Time to recovery, in hours'), '8');
+          await page.getByRole('button', { name: 'Save baseline settings' }).scrollIntoViewIfNeeded();
+          await pause(700);
+        },
         after: async () => {
+          await click(page.getByRole('button', { name: 'Save baseline settings' }));
           await click(page.getByRole('button', { name: 'Back to calendar' }));
+        },
+      },
+      {
+        id: 'dora-hotfix',
+        title: 'Record a deployment that was not on the calendar',
+        doThis: ['There is no separate form for a deployment. A deployment is a Production release marked Completed, so add it as one.', 'Select **New release**. Type a title, choose the team and product, and **Production**.', 'Choose the change class. An urgent fix is **Emergency**.', 'Set **Begins** and **Finishes** to when it really ran, even though that is in the past. Select **Add release**.', 'In its details, set **Status** to **Completed**.', 'Under **How it went**, fill in **Work began**. If it caused a failure, tick the box and fill in **Service restored**.', 'Select **Preview impact**, then **Save changes**.'],
+        see: ['The hotfix, dated two days ago, marked Completed.', 'The DORA page counts it straight away: one more deployment, and its lead time.', 'It appears under **Needs attention** as owing a post-release review, as every Normal and Emergency change to Production does.', 'To load many past deployments at once, use **Import** with a JSON file that has a `deployments` list. **Download JSON template** shows the shape.'],
+        why: 'Hotfixes and out-of-hours changes are exactly the deployments that fail most and get recorded least. If they are left out, the failure rate looks better than it is.',
+        say: 'Unplanned changes go on the record after the fact, because metrics that leave out the emergencies are flattering and useless.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'New release' }));
+          const d = page.getByRole('dialog', { name: 'New release' });
+          await fill(d.getByLabel('Title'), 'Payments hotfix 4.0.1 → Production');
+          await pick(d.getByLabel('Team', { exact: true }), { label: 'Payments Core' });
+          await pick(d.getByLabel('Product', { exact: true }), { label: 'Payments API' });
+          await pick(d.getByLabel('Environment'), { label: 'Production' });
+          await pick(d.getByLabel('Change class'), 'emergency');
+          await fill(d.getByLabel('Begins'), '2026-10-05T22:00');
+          await fill(d.getByLabel('Finishes'), '2026-10-05T23:00');
+          await click(d.getByRole('button', { name: 'Add release' }));
+          const r = page.getByRole('dialog', { name: 'Payments hotfix 4.0.1 → Production' });
+          await r.waitFor();
+          await pick(r.getByLabel('Status'), 'completed');
+          await fill(r.getByLabel('Work began (first commit)'), '2026-10-05T19:30');
+          await r.getByRole('group', { name: 'How it went' }).scrollIntoViewIfNeeded();
+          await page.mouse.move(700, 300);
+          await pause(700);
+        },
+        after: async () => {
+          const d = page.getByRole('dialog');
+          await click(d.getByRole('button', { name: 'Preview impact' }));
+          await click(d.getByRole('button', { name: 'Save changes' }));
+          await page.getByRole('dialog').waitFor({ state: 'detached' });
         },
       },
     ],
@@ -912,8 +1071,73 @@ const tour = [
           await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Your data' }));
           await pause(800);
         },
+      },
+      {
+        id: 'folder',
+        title: 'Keep your data in a folder',
+        doThis: ['Still in **Set up → Your data**, select **Keep my data in a folder…**.', 'Choose a folder on your computer. An empty one is best.', 'Allow the browser to edit files in it when it asks.', 'Read the line under the app’s title: it now says **Saved in folder “…”**.'],
+        see: ['What is on screen is written into the folder straight away, and every change after that.', 'Sub-folders by kind of data: schedule, setup, guardrails, milestones, dora, uat, readiness, and backups.', 'A dated copy every day inside **backups**. The newest 14 are kept.', 'Every file has a fingerprint, and the set is sealed with a key only this browser holds.', 'This works in Chrome and Edge. In the pictures the folder is called “plans”.'],
+        why: 'Data that lives only inside a browser disappears when the browser is cleaned. A folder on disk can be backed up, copied to GitHub, and restored.',
+        say: 'I keep the release record somewhere that survives a laptop rebuild, with daily copies, because a calendar that can vanish is not a system of record.',
+        run: async () => {
+          // The folder picker is the browser's own window, which a script cannot drive, so it is answered with a folder in the browser's private storage.
+          await page.evaluate(() => {
+            window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('plans', { create: true });
+          });
+          await click(page.getByRole('button', { name: 'Keep my data in a folder…' }));
+          await page.getByText('Saved in folder “plans”').first().waitFor();
+          await pause(900);
+        },
         after: async () => {
-          await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Done' }));
+          // Choosing a folder reloads the schedule from it, which closes Set up by itself.
+          const done = page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Done' });
+          if (await done.count()) await done.click();
+        },
+      },
+      {
+        id: 'folder-changed',
+        title: 'When a file is changed outside the app',
+        doThis: ['This is what you see if a file in the folder is edited by hand, damaged, or replaced.', 'Open the app as usual.', 'In place of the calendar, a page headed **This folder was changed outside the app** appears.', 'Read the list of changed files.'],
+        see: ['The name of each changed file, here `schedule/releases.json`.', 'Nothing has been loaded and nothing has been overwritten.', '**Restore the backup from … (N releases):** puts back the newest intact backup. The button tells you its date and how many releases it holds.', '**Accept the changed files:** keeps the files as they are and reseals the folder. Use it only if you made the change on purpose.', '**Use browser storage instead:** leaves the folder untouched and goes back to the copy kept in this browser.', 'If the button reads **No intact backup to restore**, use a copy kept elsewhere: GitHub or the root-owned daily copy.'],
+        why: 'A schedule that can be quietly edited in a text editor cannot be trusted in a post-incident review. Refusing to load a changed folder, and saying exactly what changed, is what makes the record evidence.',
+        say: 'My release record is tamper-evident: if a file is altered outside the tool, it tells me which one before I rely on it.',
+        run: async () => {
+          // Wait until the folder is fully written, then change a file behind the app's back.
+          await page.evaluate(async () => {
+            const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('plans');
+            const read = async () => (await (await (await root.getDirectoryHandle('schedule')).getFileHandle('releases.json')).getFile()).text();
+            const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+            for (let i = 0; i < 100; i++) {
+              try {
+                const manifest = JSON.parse(await (await (await root.getFileHandle('manifest.json')).getFile()).text());
+                if (manifest.files['schedule/releases.json'] === (await sha(await read()))) break;
+              } catch {
+                // not written yet
+              }
+              await new Promise((r) => setTimeout(r, 100));
+            }
+            const handle = await (await root.getDirectoryHandle('schedule')).getFileHandle('releases.json');
+            const w = await handle.createWritable();
+            await w.write((await read()).replace('Loyalty API 1.0', 'Edited by hand'));
+            await w.close();
+          });
+          await page.clock.setFixedTime(NOW);
+          await page.goto(BASE);
+          await page.getByRole('heading', { name: 'This folder was changed outside the app' }).waitFor();
+          await pause(900);
+        },
+      },
+      {
+        id: 'folder-restore',
+        title: 'Restore the backup',
+        doThis: ['Select **Restore the backup from …**.', 'The calendar opens with the data as it was when that backup was taken.', 'Read the green line confirming the restore.', 'Check your most recent changes. Anything saved after the backup was taken is not in it.'],
+        see: ['“Restored the backup…” above the calendar.', 'The header says **Saved in folder “plans”** again: the folder has been resealed.', 'The release that was altered by hand has its real name back.', 'To go back further than the newest backup, use the root-owned daily copy on Linux (`sudo rct-restore <date>`) or the GitHub history.', 'If the whole folder is lost, see “Getting your data back after a loss” in the User guide.'],
+        why: 'A backup nobody has restored from is a hope, not a backup. Knowing the restore takes one click, and having done it, is what lets you rely on the tool.',
+        say: 'I rehearse the restore, not just the backup, the same way I expect a rollback to be rehearsed before a release.',
+        run: async () => {
+          await click(page.getByRole('button', { name: /^Restore the backup from/ }));
+          await page.getByRole('status').filter({ hasText: 'Restored the backup' }).waitFor();
+          await pause(900);
         },
       },
     ],
@@ -928,6 +1152,7 @@ for (const part of tour) {
     n += 1;
     const file = `${String(n).padStart(2, '0')}-${step.id}.png`;
     process.stdout.write(`${String(n).padStart(2, ' ')}. ${step.title} ... `);
+    const at = Math.max(0, Math.round((Date.now() - T0) / 1000));
     await caption(`${n}. ${step.title}`, step.doThis[0].replace(/\*\*/g, ''));
     await step.run();
     // The picture is taken without the caption bar; the video keeps it.
@@ -937,12 +1162,14 @@ for (const part of tour) {
     await showCaption();
     await pause(3800);
     if (step.after) await step.after();
-    done.push({ ...step, n, file, part: part.part });
+    done.push({ ...step, n, file, part: part.part, at });
     console.log('ok');
   }
 }
 await caption('That is the whole tool.', 'Open the User guide in the header for every detail, including what the tool cannot do.');
 await pause(3500);
+const LENGTH = Math.round((Date.now() - T0) / 1000);
+const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 await context.close();
 await browser.close();
 
@@ -952,11 +1179,42 @@ if (VIDEO) {
     const webm = join(OUT, 'walkthrough.webm');
     renameSync(join(OUT, recorded), webm);
     // MP4 plays everywhere and is a quarter of the size. Needs ffmpeg; without it the .webm is kept.
-    const mp4 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', webm, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', join(OUT, 'walkthrough.mp4')]);
+    // Chapters, one per step, so a player's chapter list is an index of the tour.
+    const meta = join(OUT, 'chapters.txt');
+    writeFileSync(
+      meta,
+      [';FFMETADATA1', 'title=Release Control Tower walkthrough', ...done.flatMap((s, i) => ['[CHAPTER]', 'TIMEBASE=1/1', `START=${s.at}`, `END=${done[i + 1]?.at ?? LENGTH}`, `title=${s.n}. ${s.title.replace(/[=;#\\]/g, ' ')}`])].join('\n'),
+    );
+    const mp4 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', webm, '-i', meta, '-map_metadata', '1', '-map_chapters', '1', '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', join(OUT, 'walkthrough.mp4')]);
+    rmSync(meta, { force: true });
     if (mp4.status === 0) rmSync(webm);
     else console.log('ffmpeg is not installed, so the video was left as walkthrough.webm. Install ffmpeg and run again for an .mp4.');
   }
 }
+
+// ---------- the index ----------
+// What someone might look for, and the step that shows it. Checked below: every id must be a real step.
+const INDEX = [
+  ['Attention list: read it', 'attention'], ['Attention list: clear a line', 'attention-fix'], ['Backup: keep data in a folder', 'folder'], ['Backup: restore it', 'folder-restore'],
+  ['Baseline for DORA', 'dora-baseline'], ['Booking: add one', 'bookings'], ['Booking: see what it clashes with', 'bookings-view'], ['CAB agenda', 'cab'],
+  ['Calendar file for Outlook or Google', 'export'], ['Change request', 'rfc'], ['Conflict: read one', 'conflicts'], ['Conflict: try a fix first (What-if)', 'whatif'],
+  ['Critical path', 'path'], ['Data: where it is kept, and going live', 'data'], ['Delete a release', 'delete'], ['Dependencies between releases', 'dependencies'],
+  ['Deployment not on the calendar (hotfix)', 'dora-hotfix'], ['Deployment strategy', 'strategy'], ['DORA metrics: read them', 'dora'], ['DORA metrics: by team, PDF and Excel', 'dora-teams'],
+  ['Environments view', 'environments'], ['Ephemeral environment: for everyone', 'env-setup'], ['Ephemeral environment: for one release', 'env-release'], ['Ephemeral environment: what the view shows', 'env-view'],
+  ['Feature flag: note it', 'strategy'], ['Feature flag: where it shows', 'flag-shown'], ['Folder changed outside the app', 'folder-changed'], ['Gates: decide them', 'gates-setup'],
+  ['Gates: record results on a release', 'gates'], ['Go/no-go decision', 'readiness'], ['Import a schedule: file and columns', 'import'], ['Import a schedule: review and rejected rows', 'import-review'],
+  ['Maintenance window, blackout, freeze', 'windows'], ['Milestone: add one', 'milestone-add'], ['Milestones: read them', 'milestones'], ['New release', 'new-release'],
+  ['Outcome of a release', 'outcome'], ['Post-release review', 'review'], ['Products and teams: add', 'teams'], ['Products and teams: rename, move, remove', 'teams-rename'],
+  ['Readiness review', 'readiness'], ['Screen: what is where', 'open'], ['ServiceNow results', 'uat-system'], ['Spare time', 'spare'], ['Systems releases touch', 'systems'],
+  ['Team filter', 'regular'], ['Timeline by team', 'timeline'], ['UAT: on one release', 'uat-release'], ['UAT: the round page', 'uat'], ['UAT results: type one in', 'uat-typed'],
+  ['UAT results: Excel form for testers', 'uat-form'], ['UAT results: from another system', 'uat-system'], ['Undo', 'delete-undo'], ['Undo an import', 'undo'],
+  ['User guide inside the app', 'guide'], ['Working hours for spare time', 'working-time'],
+].map(([term, id]) => {
+  const step = done.find((d) => d.id === id);
+  if (!step) throw new Error(`Index entry "${term}" points at a step that does not exist: ${id}`);
+  return { term, step };
+}).sort((a, b) => a.term.localeCompare(b.term));
+const anchor = (s) => `${s.n}-${s.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ /g, '-')}`;
 
 // ---------- write the guide ----------
 const md = [];
@@ -964,12 +1222,28 @@ md.push('# Walkthrough: using Release Control Tower from top to bottom');
 md.push('');
 md.push('This is a guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job.');
 md.push('');
-md.push('- **Time:** about an hour if you follow along in the app.');
+md.push('- **Time:** about an hour and a quarter if you follow along in the app.');
 md.push('- **You need:** the app open on its demo data. The pictures were taken on the demo with the date fixed at 7 October 2026, so your dates will differ but the screens will match.');
 md.push(`- **Prefer to watch?** [walkthrough/walkthrough.mp4](walkthrough/walkthrough.mp4) is the same tour as a ${VIDEO ? 'captioned screen recording' : 'video'} with no sound.`);
 md.push('- **Reference:** the [User guide](USER-GUIDE.md) has every detail and a full list of what the tool cannot do.');
 md.push('');
 md.push('Each step ends with **In an interview**: one sentence that says what you do as a release manager, in your own voice, with the tool as your evidence.');
+md.push('');
+md.push('There are three ways in: the **Index** (find a task), the **Contents** (every step in order), and the **Video index** (where each step is in the recording).');
+md.push('');
+md.push('## Index');
+md.push('');
+md.push('| Looking for | Step |');
+md.push('| --- | --- |');
+for (const { term, step } of INDEX) md.push(`| ${term} | [${step.n}. ${step.title}](#${anchor(step)}) |`);
+md.push('');
+md.push('## Video index');
+md.push('');
+md.push(`The video is ${clock(LENGTH)} long. Each step starts at the time shown. The file also carries these as chapters, so a player with a chapter list (VLC: Playback, Chapter) can jump straight to one.`);
+md.push('');
+md.push('| Time | Step |');
+md.push('| --- | --- |');
+for (const s of done) md.push(`| ${clock(s.at)} | [${s.n}. ${s.title}](#${anchor(s)}) |`);
 md.push('');
 md.push('## Contents');
 md.push('');
@@ -1017,10 +1291,16 @@ const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 const html = [];
 html.push('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
 html.push('<title>Walkthrough: Release Control Tower</title>');
+html.push('<style>.times{columns:2;column-gap:2rem;padding-left:1.5rem;font-size:.95rem}.times li{break-inside:avoid;margin:.15rem 0}.times a[data-t]{font-variant-numeric:tabular-nums;font-weight:600}.times .more{font-size:.85rem;margin-left:.25rem}table.index{border-collapse:collapse;width:100%;font-size:.95rem}table.index th,table.index td{text-align:left;padding:.3rem .6rem;border-bottom:1px solid #D5DCE6}@media(max-width:40rem){.times{columns:1}}</style>');
 html.push('<style>body{font:17px/1.55 system-ui,sans-serif;color:#18222F;background:#F6F8FB;margin:0}main{max-width:60rem;margin:0 auto;padding:1.5rem 1rem 4rem}h1{font-size:2rem;line-height:1.2}h2{margin-top:3rem;border-bottom:2px solid #18222F;padding-bottom:.3rem}h3{margin-top:2.5rem}img,video{max-width:100%;border:1px solid #D3DAE3;border-radius:6px;background:#fff}blockquote{margin:1rem 0;padding:.75rem 1rem;background:#FBF1DF;border-left:4px solid #B9770E;border-radius:4px}nav{background:#fff;border:1px solid #D3DAE3;border-radius:6px;padding:1rem}nav ol{margin:.25rem 0 .75rem}a{color:#1D5BB8}.why{background:#fff;border:1px solid #D3DAE3;border-radius:6px;padding:.75rem 1rem}</style></head><body><main>');
 html.push('<h1>Walkthrough: using Release Control Tower from top to bottom</h1>');
 html.push('<p>A guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job. The pictures were taken on the demo data with the date fixed at 7 October 2026, so your dates will differ but the screens will match.</p>');
-if (VIDEO) html.push('<h2>Watch it</h2><p>The same tour as a captioned screen recording, with no sound.</p><video controls preload="metadata" src="walkthrough.mp4"></video>');
+if (VIDEO) {
+  html.push('<h2 id="video">Watch it</h2><p>The same tour as a captioned screen recording, with no sound. Select a time below to jump to that step.</p><video id="tour" controls preload="metadata" src="walkthrough.mp4"></video>');
+  html.push(`<details open><summary><strong>Video index</strong> (${clock(LENGTH)} in all)</summary><ol class="times">${done.map((s) => `<li><a href="#video" data-t="${s.at}">${clock(s.at)}</a> ${esc(s.title)} <a class="more" href="#step-${s.n}">read</a></li>`).join('')}</ol></details>`);
+  html.push('<script>document.querySelectorAll("a[data-t]").forEach(function(a){a.addEventListener("click",function(){var v=document.getElementById("tour");v.currentTime=Number(a.dataset.t);v.play();});});</script>');
+}
+html.push(`<h2>Index</h2><p>Looking for something? Find the task and select its step.</p><table class="index"><thead><tr><th>Looking for</th><th>Step</th></tr></thead><tbody>${INDEX.map(({ term, step }) => `<tr><td>${esc(term)}</td><td><a href="#step-${step.n}">${step.n}. ${esc(step.title)}</a></td></tr>`).join('')}</tbody></table>`);
 html.push('<h2>Contents</h2><nav>');
 for (const part of tour) {
   html.push(`<strong>${esc(part.part)}</strong><ol start="${done.find((d) => d.part === part.part).n}">`);
