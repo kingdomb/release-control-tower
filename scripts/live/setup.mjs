@@ -14,7 +14,7 @@
 //
 // It never asks for a GitHub password or token. Signing in is done by GitHub's own tool (`gh auth login`).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -89,7 +89,11 @@ function launchers(live, data) {
 
   // The walkthrough (guide, pictures, video) travels with the live copy, to open without the source project.
   const tour = join(source, 'docs', 'walkthrough');
-  if (existsSync(join(tour, 'index.html'))) cpSync(tour, join(live, 'walkthrough'), { recursive: true });
+  if (existsSync(join(tour, 'index.html'))) {
+    // Replaced whole, so pictures from an earlier version of the tour do not linger.
+    rmSync(join(live, 'walkthrough'), { recursive: true, force: true });
+    cpSync(tour, join(live, 'walkthrough'), { recursive: true });
+  }
 
   // Where Node is right now. The launchers try this first, then look for Node themselves,
   // so they keep working after Node is updated or moved.
