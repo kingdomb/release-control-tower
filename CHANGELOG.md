@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-29
+
+### Changed
+- **Walkthrough: 43 steps, each done start to finish on screen.** Needs attention (read it, then
+  clear a line), feature flag (set it, then see it at the readiness review), teams and products
+  (add, rename), environments (the setting, the tick on one release, the view afterwards), bookings
+  (add one, then see what it clashes with), systems, gates, import (a real file through matching,
+  review and rejection, then Undo), calendar export with steps for Outlook, Google and Apple, and
+  adding a milestone. Video re-recorded.
+- **User guide:** step-by-step instructions for the same topics, including how to clear each kind
+  of "Needs attention" line and what an import and a calendar export do and do not contain.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added
@@ -235,6 +247,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.7.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.1
 [0.7.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.0
 [0.6.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.6.0
 [0.5.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.5.0
