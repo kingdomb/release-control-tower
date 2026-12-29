@@ -61,6 +61,8 @@ npm run live:setup -- --live "C:\Users\you\release-control-live" --data "C:\User
 
 Answering **yes** makes your data folder a **private** GitHub repository and sends the day's changes there automatically, so a lost or broken computer does not lose your schedule. Only your GitHub account can see it. Your data then sits on GitHub's servers; if that is not acceptable for your data, answer no.
 
+The same answer also backs up the **live app folder** itself (the app, the start commands, these instructions and the walkthrough) to a second private repository named after that folder. It is sent again every time you run the update command. On a new computer, clone that repository to get the tool back, then run the setup once to point it at your data folder.
+
 **You never give this app a password or a token.** Sign-in is done once by GitHub's own tool, in your browser:
 
 ```

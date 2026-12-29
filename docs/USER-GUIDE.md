@@ -56,6 +56,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 
 - **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, UAT, Readiness, Set up, User guide. On smaller screens these are inside the menu button.
 - **Toolbar.** Add a release, choose a view, filter to one team, and choose a milestone to show its path.
+- **Needs attention.** One line above the calendar saying how many things are overdue or not ready in the next 7 days. See Needs attention below.
 - **Calendar.** The main area. Each release is a strip.
 - **Conflict panel.** The right-hand column. On a small screen, select the conflict count to open it.
 
@@ -100,6 +101,23 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 Times that only touch do not clash. A release that finishes at 14:00 does not overlap one that begins at 14:00.
 
 Each conflict has a severity: critical, high, medium, or low. Production problems rank highest.
+
+## Needs attention
+
+The line above the calendar is where to look first each day. It shows a count, how many are overdue, and how many fall in the next 7 days. Select **Show** to list them. Each line has a button that opens the release or the milestones.
+
+| Label | What it means |
+| --- | --- |
+| Overdue | A release's finish time has passed and it is still not marked Completed or Cancelled. Or a post-release review is more than 48 hours late. |
+| Due | A release has run and its post-release review is not recorded yet. |
+| Not ready | A release to Production begins in the next 7 days, or is running now, and a readiness line is red. Or a release elsewhere has a critical or high conflict. |
+| Check | The same, but the worst line is amber, or the conflicts are lesser ones. |
+| Late | A milestone still to come cannot be met on the current schedule. Shown however far away it is. |
+| Tight | A milestone due in the next 7 days has a day or less to spare. |
+
+Overdue lines come first, then the rest in date order. When there is nothing, the line says so.
+
+It adds no new rules. Every line comes from a check, a readiness line or a milestone status described elsewhere in this guide. It only picks out the ones that are close in time.
 
 ## Fixing a conflict
 
@@ -555,6 +573,9 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 
 ### Conflicts and suggestions
 
+- **Nothing reaches you when the app is closed.** There is no email, chat message or desktop pop-up. "Needs attention" is a line on the screen.
+- **"Needs attention" looks 7 days ahead.** You cannot change that yet. It always covers every team, whatever the team filter says.
+- **It is worked out when the screen is drawn or the data changes**, not on a timer. Reload the page if it has been open overnight.
 - **The app warns; it never blocks.** You can save a schedule full of conflicts.
 - **Suggestions look 28 days ahead**, in 30-minute steps, and offer at most three slots, each about a day apart. If nothing is free in that time, it says so.
 - **A suggestion only moves the one release.** It will not rearrange several releases to make room.

@@ -164,6 +164,22 @@ const tour = [
     intro: 'The app checks eight things. It never blocks you: it flags the problem and suggests a way out.',
     steps: [
       {
+        id: 'attention',
+        title: 'Start the day with what needs attention',
+        doThis: ['Look at the **Needs attention** line above the calendar.', 'Read the count: how many are overdue, and how many fall in the next 7 days.', 'Select **Show** to list them.', 'Select **Open release** or **Open milestones** on a line to go straight to it.'],
+        see: ['**Overdue:** a release whose time has passed without being marked Completed or Cancelled, or a post-release review more than 48 hours late.', '**Not ready** or **Check:** a release in the next 7 days with a readiness line that is not green, or with conflicts.', '**Late** or **Tight:** a milestone at risk.', 'It adds no new rules. It picks out what the app already knows and is close in time.'],
+        why: 'A calendar with sixty releases does not tell you where to start. A release manager needs a short list each morning: what has slipped, and what is about to go out without being ready.',
+        say: 'I start each day from an exceptions list, not the whole calendar: what is overdue, and what ships this week that is not ready.',
+        run: async () => {
+          await page.getByRole('button', { name: 'Month', exact: true }).click();
+          await click(page.getByRole('region', { name: 'Needs attention' }).locator('summary'));
+          await pause(700);
+        },
+        after: async () => {
+          await page.getByRole('region', { name: 'Needs attention' }).locator('summary').click();
+        },
+      },
+      {
         id: 'conflicts',
         title: 'Read a conflict',
         doThis: ['Look at the top entry in the right-hand column.', 'Read its label (which check), its severity, and the sentence explaining it.', 'Select **Show on calendar** to jump to the releases involved.'],
@@ -266,19 +282,31 @@ const tour = [
         },
       },
       {
-        id: 'gates',
-        title: 'Choose how it is deployed, and pass the gates',
-        doThis: ['Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.', 'If the change has one, tick **It is behind a feature flag**. It is optional.', 'Scroll to **Release gates**.', 'For each gate choose the result, and type where the evidence is.'],
-        see: ['Four strategies: all at once, rolling, blue/green, canary.', 'A feature flag is a separate tick, because it goes with any strategy. The app notes it; it does not switch the flag.', 'Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.', 'A gate that is not passed or waived shows as a warning. It never stops the release.'],
-        why: 'Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.',
-        say: 'I reduce risk at the deployment level with feature flags, blue/green and canary releases, and I make accessibility, privacy and security scans required evidence before any go/no-go.',
+        id: 'strategy',
+        title: 'Choose how it is deployed, and note a feature flag',
+        doThis: ['Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.', 'If the change has one, tick **It is behind a feature flag**. You can type the flag’s name.', 'Leave the tick blank if there is no flag. Nothing is flagged for that.'],
+        see: ['Four strategies: all at once, rolling, blue/green, canary.', 'A feature flag is a separate tick, because it goes with any strategy.', 'The app notes that a flag is used. It does not switch the flag on or off.', 'Both appear on the CAB agenda and the readiness review, for example “Blue/green, behind a feature flag (loyalty-points)”.'],
+        why: 'Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. A flag separates deploying the code from releasing the feature, so the risky moment can be chosen.',
+        say: 'I reduce risk at the deployment level with feature flags, blue/green and canary releases, so a bad change is switched off in seconds instead of rolled back.',
         run: async () => {
           const d = page.getByRole('dialog');
           await d.getByLabel('How it is deployed').scrollIntoViewIfNeeded();
           await pick(d.getByLabel('How it is deployed'), 'blue-green');
           await click(d.getByLabel('It is behind a feature flag'));
           await fill(d.getByLabel('Flag name (optional)'), 'loyalty-points');
-          await pause(500);
+          await d.getByLabel('How it is deployed').scrollIntoViewIfNeeded();
+          await pause(600);
+        },
+      },
+      {
+        id: 'gates',
+        title: 'Pass the release gates',
+        doThis: ['Scroll to **Release gates**.', 'For each gate choose the result, and type where the evidence is.'],
+        see: ['Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.', 'A gate that is not passed or waived shows as a warning. It never stops the release.'],
+        why: 'Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.',
+        say: 'I make accessibility, privacy and security scans required evidence before any go/no-go.',
+        run: async () => {
+          const d = page.getByRole('dialog');
           const gates = d.getByRole('group', { name: 'Release gates' });
           await gates.scrollIntoViewIfNeeded();
           await pick(gates.getByLabel('Accessibility: result'), 'passed');
@@ -369,14 +397,45 @@ const tour = [
     intro: 'Set up holds everything around the releases: who owns what, how each environment is used, the windows, the bookings, the systems, the gates, and how spare time is counted.',
     steps: [
       {
+        id: 'teams',
+        title: 'Set up teams and products',
+        doThis: ['Select **Set up**. It opens on **Teams and products**.', 'Type a name under **New team** and select **Add team**.', 'Type a name under **New product**, choose who owns it, and select **Add product**.', 'Use **Rename** or **Remove** on any team or product in the list.'],
+        see: ['Every team, with its products under it.', 'Remove is switched off for a team that still has products, and a product that still has releases.', 'Renaming changes the name everywhere at once.'],
+        why: 'The calendar is only as good as its list of who owns what. Teams and products are how every view is grouped and filtered, and how DORA metrics are split.',
+        say: 'I keep one agreed list of teams and the products they own, because every report and every escalation depends on knowing who owns a change.',
+        run: async () => {
+          await click(header('Set up'));
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await fill(s.getByLabel('New team', { exact: true }), 'Partnerships');
+          await pause(600);
+        },
+      },
+      {
+        id: 'env-setup',
+        title: 'Say which environments are shared and which are ephemeral',
+        doThis: ['Still in **Set up**, select **Environments**.', 'Leave an environment unticked if every team shares it.', 'Tick **Ephemeral** if every change gets its own temporary copy of it.', 'If only some teams have temporary environments, tick it on those releases instead, in the release details.'],
+        see: ['Dev, Staging/UAT and Production, each with how many releases go there.', '**Shared:** the app flags two releases, or a release and a booking, that want it at once.', '**Ephemeral:** releases there are not checked for double-booking. Bookings still show on the Environments view.', 'Production is always shared.'],
+        why: 'Teams queuing for one staging environment is a classic bottleneck. Short-lived environments, one per change, remove the queue. The calendar should check for clashes only where an environment really is shared.',
+        say: 'Where teams keep colliding in a shared test environment I look at ephemeral environments, one per change, and I keep the calendar honest about which is which.',
+        run: async () => {
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Environments' }));
+          await click(s.getByRole('list', { name: 'Environments' }).getByRole('listitem').filter({ hasText: 'Dev' }).getByRole('checkbox'));
+          await pause(700);
+        },
+        after: async () => {
+          // Put back, so the rest of the tour shows the demo as it comes.
+          await page.getByRole('dialog', { name: 'Set up' }).getByRole('list', { name: 'Environments' }).getByRole('listitem').filter({ hasText: 'Dev' }).getByRole('checkbox').uncheck();
+        },
+      },
+      {
         id: 'windows',
         title: 'Add a repeating maintenance window',
-        doThis: ['Select **Set up**, then **Windows**.', 'Choose the kind, type a name, and set from and until.', 'Tick **Repeat every week** and say for how many weeks.', 'Select **Add … windows**.'],
+        doThis: ['Still in **Set up**, select **Windows**.', 'Choose the kind, type a name, and set from and until.', 'Tick **Repeat every week** and say for how many weeks.', 'Select **Add … windows**.'],
         see: ['**Maintenance window:** the only time a Normal change to Production is allowed.', '**Blackout** and **Freeze:** times when no release may run.', 'Each window in the list has **Change** and **Remove**. A series can be changed or removed together.'],
         why: 'Maintenance windows tell teams when they may change production. Blackouts tell them when they must not. Putting both on the calendar removes the need to ask.',
         say: 'I publish maintenance windows and blackout periods on the change calendar, so teams self-serve instead of asking permission for every date.',
         run: async () => {
-          await click(header('Set up'));
           const s = page.getByRole('dialog', { name: 'Set up' });
           await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Windows' }));
           await fill(s.getByLabel('Name'), 'Sunday patching');
@@ -390,6 +449,51 @@ const tour = [
         },
         after: async () => {
           await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Add 6 windows' }));
+        },
+      },
+      {
+        id: 'bookings',
+        title: 'Book a shared environment',
+        doThis: ['Still in **Set up**, select **Bookings**.', 'Say what it is for and who booked it.', 'Choose the environment, and from and until.', 'Select **Add booking**. Use **Change** or **Remove** on any booking in the list.'],
+        see: ['Every booking, with its environment and times.', 'Bookings are drawn as grey dashed boxes on the **Environments** view.', 'A release that lands on a booking in a shared environment is flagged as double-booked.'],
+        why: 'A test cycle needs the environment to stay still. Booking it makes that visible to every team before they schedule on top of it.',
+        say: 'I make test cycles first-class bookings on the calendar, so nobody deploys over a regression run by accident.',
+        run: async () => {
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Bookings' }));
+          await fill(s.getByLabel('What for'), 'Performance test');
+          await fill(s.getByLabel('Booked by'), 'Site Reliability');
+          await fill(s.getByLabel('From'), '2026-10-15T09:00');
+          await fill(s.getByLabel('Until'), '2026-10-15T17:00');
+          await pause(600);
+        },
+      },
+      {
+        id: 'systems',
+        title: 'List the systems releases touch',
+        doThis: ['Still in **Set up**, select **Systems**.', 'Type a name under **New system**.', 'If it relies on another system, choose that under **Depends on**.', 'Select **Add system**.'],
+        see: ['Every system, and what each depends on.', 'Two releases that touch the same system, or systems that depend on each other, at the same time are flagged as a **Time overlap**.'],
+        why: 'Two teams can break each other without touching the same product, for example by both changing a shared database. Listing systems is how the calendar sees that.',
+        say: 'I map releases to the systems they touch, so collisions on shared components show up even across teams that never talk.',
+        run: async () => {
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Systems' }));
+          await fill(s.getByLabel('New system'), 'Loyalty Database');
+          await pause(600);
+        },
+      },
+      {
+        id: 'gates-setup',
+        title: 'Decide the release gates',
+        doThis: ['Still in **Set up**, select **Gates**.', 'On a new schedule, select **Add these three** for Accessibility, Data privacy and Security scan.', 'Add your own with a name and a line saying what passing means.', 'Use **Change** or **Remove** on any gate.'],
+        see: ['The gates every Normal change to Production is asked for.', 'With no gates set up, no release is asked for any.', 'Removing a gate removes the results recorded against it.'],
+        why: 'Gates only work if they are the same for everyone and written down. Deciding them once, in one place, stops each team inventing its own bar.',
+        say: 'I agree the release gates once with security, privacy and accessibility leads, then every production change is held to the same evidence.',
+        run: async () => {
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Gates' }));
+          await fill(s.getByLabel('Gate name'), 'Performance test');
+          await pause(600);
         },
       },
       {
@@ -553,6 +657,52 @@ const tour = [
     intro: 'The demo is for learning. For your own work, you clear it and keep your data somewhere safe.',
     steps: [
       {
+        id: 'import',
+        title: 'Bring in a schedule you already have',
+        doThis: ['Select **Import** in the header.', 'Choose a CSV or JSON file. **Download CSV template** shows the columns.', 'Match your columns to the app’s fields.', 'Review what will be added, then import.'],
+        see: ['Three numbered stages: choose a file, match columns, review.', 'Rows with problems are listed with the reason, and left out.', 'A JSON file made by the app’s own backup restores everything.', '**Undo** in the header takes back the last saved change, including an import.'],
+        why: 'Nobody starts from nothing. The schedule already exists in a spreadsheet or a ticket export, and re-typing it is where errors come from.',
+        say: 'I bring the existing schedule in from wherever it lives, so day one starts with real data instead of a blank calendar.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'Month', exact: true }));
+          await click(header('Import'));
+          await pause(700);
+        },
+        after: async () => {
+          await page.keyboard.press('Escape');
+        },
+      },
+      {
+        id: 'export',
+        title: 'Send the calendar to Outlook or Google Calendar',
+        doThis: ['Select **Export .ics** in the header.', 'Choose which releases to include: all, or one team’s.', 'Select **Download .ics**.', 'Open the file in Outlook, Google Calendar or Apple Calendar.'],
+        see: ['A count of the releases that will be in the file.', 'Each release becomes one calendar entry with its times and details.'],
+        why: 'People live in their own calendars. Putting release dates there means they see them without opening another tool.',
+        say: 'I publish the release calendar into the calendars people already use, because a schedule nobody sees does not prevent anything.',
+        run: async () => {
+          await click(header('Export .ics'));
+          await pause(700);
+        },
+        after: async () => {
+          await page.keyboard.press('Escape');
+        },
+      },
+      {
+        id: 'guide',
+        title: 'Find the user guide',
+        doThis: ['Select **User guide** in the header.', 'Use the contents list to jump to a section.', 'Read **Limitations** before relying on the tool for something new.'],
+        see: ['The full guide, inside the app, with no internet needed.', 'It is the same text as `docs/USER-GUIDE.md` in the repository.', 'A **Limitations** section saying plainly what the app does not do.'],
+        why: 'A tool people rely on needs its rules written down where they work, including what it cannot do.',
+        say: 'I document how the process works and where its limits are, so the team is never guessing what a warning means.',
+        run: async () => {
+          await click(header('User guide'));
+          await pause(800);
+        },
+        after: async () => {
+          await page.getByRole('button', { name: 'Back to calendar' }).first().click();
+        },
+      },
+      {
         id: 'data',
         title: 'Go live and choose where your data lives',
         doThis: ['Select **Set up**, then **Your data**.', 'To start your own schedule, select **Go live: clear demo data**.', 'To keep your data in a folder on your computer, select **Keep my data in a folder…**.', 'Select **Download all data** now and then for a backup.'],
@@ -560,7 +710,6 @@ const tour = [
         why: 'A calendar people rely on has to be trustworthy. That means it survives a browser clean-out, it is backed up, and tampering is noticed.',
         say: 'I treat the release calendar as a system of record: backed up daily, with an audit trail, so its history can be trusted in a post-incident review.',
         run: async () => {
-          await click(page.getByRole('button', { name: 'Month', exact: true }));
           await click(header('Set up'));
           await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Your data' }));
           await pause(800);
@@ -617,7 +766,7 @@ md.push('# Walkthrough: using Release Control Tower from top to bottom');
 md.push('');
 md.push('This is a guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job.');
 md.push('');
-md.push('- **Time:** about 40 minutes if you follow along in the app.');
+md.push('- **Time:** about 50 minutes if you follow along in the app.');
 md.push('- **You need:** the app open on its demo data. The pictures were taken on the demo with the date fixed at 7 October 2026, so your dates will differ but the screens will match.');
 md.push(`- **Prefer to watch?** [walkthrough/walkthrough.mp4](walkthrough/walkthrough.mp4) is the same tour as a ${VIDEO ? 'captioned screen recording' : 'video'} with no sound.`);
 md.push('- **Reference:** the [User guide](USER-GUIDE.md) has every detail and a full list of what the tool cannot do.');
