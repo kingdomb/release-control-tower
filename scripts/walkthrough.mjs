@@ -1,0 +1,637 @@
+// Builds the walkthrough: a guide with screenshots (docs/WALKTHROUGH.md and docs/walkthrough/index.html)
+// and a captioned screen recording (docs/walkthrough/walkthrough.mp4).
+//
+//   npm run build && npx vite preview --port 4173 &
+//   node scripts/walkthrough.mjs            (BASE=http://localhost:4174/release-control-tower/ to use another port)
+//
+// The tour below is the single source for all three: each step says what to do, runs it in a
+// real browser against the demo data, takes the picture, and carries the words that go with it.
+import { chromium } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BASE = process.env.BASE ?? 'http://localhost:4173/release-control-tower/';
+// A fixed "today" so the demo data, and therefore every picture, is the same on every run.
+const NOW = new Date('2026-10-07T12:00:00Z');
+const OUT = 'docs/walkthrough';
+const VIDEO = process.env.VIDEO !== '0';
+const SIZE = { width: 1280, height: 800 };
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport: SIZE,
+  timezoneId: 'America/New_York',
+  deviceScaleFactor: 1,
+  ...(VIDEO ? { recordVideo: { dir: OUT, size: SIZE } } : {}),
+});
+const page = await context.newPage();
+await page.clock.setFixedTime(NOW);
+
+// ---------- helpers ----------
+const pause = (ms) => (VIDEO ? page.waitForTimeout(ms) : Promise.resolve());
+
+/** A caption bar for the video. It is taken off the screen for the still pictures. */
+async function caption(title, text) {
+  await page.evaluate(
+    ({ title, text }) => {
+      let bar = document.getElementById('tour-caption');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'tour-caption';
+        bar.style.cssText =
+          'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;max-width:880px;width:calc(100% - 80px);' +
+          'background:#18222F;color:#fff;border-radius:8px;padding:12px 18px;font:15px/1.4 Barlow,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none';
+        document.body.append(bar);
+      }
+      bar.innerHTML = '';
+      const b = document.createElement('strong');
+      b.textContent = title;
+      b.style.cssText = 'display:block;font-size:17px;margin-bottom:2px';
+      const span = document.createElement('span');
+      span.textContent = text;
+      bar.append(b, span);
+      bar.style.display = text || title ? 'block' : 'none';
+    },
+    { title, text },
+  );
+}
+const hideCaption = () => page.evaluate(() => document.getElementById('tour-caption')?.style.setProperty('display', 'none'));
+const showCaption = () => page.evaluate(() => document.getElementById('tour-caption')?.style.setProperty('display', 'block'));
+
+/** Ring the thing about to be used, so the video shows where the action is. */
+async function point(locator) {
+  if (!VIDEO) return;
+  const box = await locator.first().boundingBox().catch(() => null);
+  if (!box) return;
+  await page.evaluate((b) => {
+    const ring = document.createElement('div');
+    ring.style.cssText = `position:fixed;left:${b.x - 6}px;top:${b.y - 6}px;width:${b.width + 12}px;height:${b.height + 12}px;border:3px solid #F2A900;border-radius:8px;z-index:99998;pointer-events:none;box-shadow:0 0 0 4px rgba(242,169,0,.25)`;
+    document.body.append(ring);
+    setTimeout(() => ring.remove(), 900);
+  }, box);
+  await page.waitForTimeout(650);
+}
+const click = async (locator) => {
+  await locator.first().scrollIntoViewIfNeeded().catch(() => {});
+  await point(locator);
+  await locator.first().click();
+  await pause(450);
+};
+const fill = async (locator, value) => {
+  await point(locator);
+  await locator.fill(value);
+  await pause(250);
+};
+const pick = async (locator, option) => {
+  await point(locator);
+  await locator.selectOption(option);
+  await pause(350);
+};
+const header = (name) => page.getByRole('navigation', { name: 'Data actions' }).getByRole('button', { name, exact: true });
+const panel = () => page.getByRole('complementary', { name: 'Conflict panel' });
+const strip = (title) => page.getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')},`) });
+
+// ---------- the tour ----------
+// part: a chapter heading. step: one screen. `run` does it; the rest is the words.
+const tour = [
+  {
+    part: 'Part 1. The calendar',
+    intro: 'Everything starts from one shared calendar. This part shows what is on the screen and the four ways of looking at it.',
+    steps: [
+      {
+        id: 'open',
+        title: 'Open the app and read the screen',
+        doThis: ['Open the app. The first time, it loads a demo for a made-up online shop.', 'Read the yellow banner: it tells you this is invented data.', 'Look at the month, then at the right-hand column.'],
+        see: ['**Header:** the main actions (Import, CAB agenda, Milestones, DORA metrics, UAT, Set up, User guide).', '**Toolbar:** New release, the four views, the team filter, the milestone path.', '**Calendar:** every team’s releases. Each strip is one release.', '**Right-hand column:** every problem the app found. Nine in the demo, planted on purpose.'],
+        why: 'A release manager’s first job is visibility: one place where every team’s changes can be seen together. Without it, teams collide without knowing.',
+        say: 'I give every team one integrated release calendar, so collisions are seen before they happen rather than during the deployment.',
+        run: async () => {
+          await page.goto(BASE);
+          await page.getByRole('heading', { name: 'Release Control Tower' }).waitFor();
+          await pause(600);
+        },
+      },
+      {
+        id: 'timeline',
+        title: 'See it by team',
+        doThis: ['Select **Timeline by team**.', 'Each row is a team. Time runs left to right across two weeks.', 'Shaded bands are windows: times with a special rule.'],
+        see: ['A **green bar** on a strip is a Standard change, a **hollow blue bar** is Normal, **red stripes** are Emergency.', 'A **red border with a number** means that release has that many problems.', 'The pale green band on Saturdays is the production maintenance window.'],
+        why: 'The three bars are the three ITIL change types. Standard changes are low-risk and pre-approved. Normal changes need assessment and approval. Emergency changes are urgent fixes documented straight after.',
+        say: 'I classify every change as Standard, Normal or Emergency, so low-risk work flows fast and only the changes that need scrutiny wait for it.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'Timeline by team' }));
+          await page.getByRole('button', { name: 'Next week' }).click();
+          await pause(500);
+        },
+      },
+      {
+        id: 'environments',
+        title: 'See who has each environment',
+        doThis: ['Select **Environments**.', 'There is one row each for Dev, Staging/UAT and Production.', 'Grey dashed boxes are bookings that are not releases, such as a test cycle.'],
+        see: ['Every release in the environment it goes to.', 'A booking called “Regression test cycle” by the QA Guild on Staging.', 'Where a release sits on top of a booking, the release turns red.'],
+        why: 'Fifteen teams share a handful of test environments. If two teams deploy to staging at once, neither can trust its test results.',
+        say: 'I treat environments as a shared resource with bookings, so a regression cycle is never invalidated by someone deploying on top of it.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'Environments' }));
+          await pause(400);
+        },
+      },
+      {
+        id: 'regular',
+        title: 'Narrow it to one team',
+        doThis: ['Select **Month**, then **Regular calendar**.', 'Choose **Checkout** in the Team list.', 'Select **Regular calendar** again to go back to everything.'],
+        see: ['Only Checkout’s releases, and only the problems that involve them.', 'The conflict count drops to the team’s own.'],
+        why: 'A team wants its own calendar. Giving them the same data, filtered, means the team view and the organisation view can never disagree.',
+        say: 'Each team gets its own view of the same calendar, so there is one source of truth and no reconciling spreadsheets.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'Month', exact: true }));
+          await click(page.getByRole('button', { name: 'Regular calendar' }));
+          await pick(page.getByLabel('Team', { exact: true }), { label: 'Checkout' });
+          await pause(500);
+        },
+        after: async () => {
+          await page.getByRole('button', { name: 'Regular calendar' }).click();
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 2. Finding and fixing problems',
+    intro: 'The app checks six things. It never blocks you: it flags the problem and suggests a way out.',
+    steps: [
+      {
+        id: 'conflicts',
+        title: 'Read a conflict',
+        doThis: ['Look at the top entry in the right-hand column.', 'Read its label (which check), its severity, and the sentence explaining it.', 'Select **Show on calendar** to jump to the releases involved.'],
+        see: ['**Guardrail violation, Critical:** a release falls inside a freeze.', 'Under **Suggested**, up to three **Move to…** buttons: slots that clear every time-based check.', 'The six checks are: time overlap, environment double-booking, guardrail, dependency order, incomplete change request, UAT not signed off.'],
+        why: 'Blackouts and freezes exist to protect the business at risky moments, such as a financial close or an app-store review. A release inside one is the most serious thing the calendar can show.',
+        say: 'Guardrails like freezes and blackouts are on the calendar itself, so a risky date is flagged the moment someone picks it.',
+        run: async () => {
+          await page.getByRole('button', { name: 'Month', exact: true }).click();
+          await point(panel().locator('ol > li').first());
+          await pause(500);
+        },
+      },
+      {
+        id: 'whatif',
+        title: 'Try a fix before you keep it',
+        doThis: ['Find the **Time overlap** conflict for Checkout Web.', 'Select its first **Move to…** suggestion.', 'Read the **What-if** box that appears above the calendar.', 'Select **Keep change** to save, or **Discard** to throw it away.'],
+        see: ['**New conflicts** the move would cause, and conflicts it would **resolve**.', '**Ripple effect:** other releases affected further down the line.', 'Nothing is saved until you choose **Keep change**. **Undo** reverses it afterwards.'],
+        why: 'Moving one release can break three others. Seeing the effect first is the difference between fixing a problem and moving it.',
+        say: 'Before I move any release I look at the ripple effect, so I never fix one team’s problem by creating another’s.',
+        run: async () => {
+          const entry = panel().locator('ol > li', { hasText: 'Checkout Web 5.2' }).first();
+          await entry.scrollIntoViewIfNeeded();
+          await click(entry.getByRole('button', { name: /^Move to / }));
+          await page.getByRole('region', { name: /What-if/ }).waitFor();
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await pause(700);
+        },
+        after: async () => {
+          await click(page.getByRole('button', { name: 'Keep change' }));
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 3. One release, in detail',
+    intro: 'Select any strip to open its details. This is where a release is planned and, later, where you record how it went.',
+    steps: [
+      {
+        id: 'new-release',
+        title: 'Add a release',
+        doThis: ['Select **New release** in the toolbar.', 'Type a title. Choose a team and product, or choose **New team…** and type names.', 'Choose the environment, the change class, and when it begins and finishes.', 'Select **Add release**.'],
+        see: ['A short form. Teams, products and environments that do not exist yet are created for you.', 'The release appears on the calendar and its details open.'],
+        why: 'A change calendar is only as good as how easy it is to get a change onto it. If adding one takes a minute, teams will do it.',
+        say: 'I keep the process lightweight: one short form puts a change on the calendar, so teams adopt it instead of working around it.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'New release' }));
+          const d = page.getByRole('dialog', { name: 'New release' });
+          await fill(d.getByLabel('Title'), 'Loyalty API 1.0 → Production');
+          await pick(d.getByLabel('Team', { exact: true }), { label: 'New team…' });
+          await fill(d.getByLabel('New team name'), 'Loyalty');
+          await fill(d.getByLabel('New product name'), 'Loyalty API');
+          await fill(d.getByLabel('Begins'), '2026-10-17T10:00');
+          await fill(d.getByLabel('Finishes'), '2026-10-17T12:00');
+          await pause(500);
+        },
+        after: async () => {
+          await click(page.getByRole('dialog', { name: 'New release' }).getByRole('button', { name: 'Add release' }));
+          await page.getByRole('dialog', { name: 'Loyalty API 1.0 → Production' }).waitFor();
+        },
+      },
+      {
+        id: 'rfc',
+        title: 'Fill in the change request',
+        doThis: ['In the release details, scroll to **Change request**.', 'Fill in the five fields.', 'A Normal or Emergency change is flagged until it has a **rollback plan** and a **test plan**.'],
+        see: ['Description, Impact and risk, Implementation plan, Rollback plan, Test plan.', 'A yellow note and “(required)” while a plan is missing.', 'At the top, the list of this release’s current problems.'],
+        why: 'These five fields are the minimum a Change Advisory Board needs to approve a change. The rollback plan matters most: it is what you do when the change fails.',
+        say: 'My request-for-change template has five fields: description, impact and risk, implementation plan, rollback plan and test plan. No rollback plan, no approval.',
+        run: async () => {
+          const d = page.getByRole('dialog');
+          await d.getByRole('group', { name: 'Change request' }).scrollIntoViewIfNeeded();
+          await fill(d.getByLabel('Description', { exact: true }), 'First release of the loyalty points service.');
+          await fill(d.getByLabel('Impact and risk'), 'Medium: new customer-facing service.');
+          await fill(d.getByLabel('Implementation plan'), 'Blue/green switch after health checks.');
+          await fill(d.getByLabel(/Rollback plan/), 'Switch traffic back to the blue stack.');
+          await pause(600);
+        },
+        after: async () => {
+          await page.getByRole('dialog').getByLabel(/Test plan/).fill('Contract tests and a manual UAT pass.');
+        },
+      },
+      {
+        id: 'uat-release',
+        title: 'Record user acceptance testing',
+        doThis: ['Scroll to **User acceptance testing (UAT)**.', 'Select **Add a journey** and type what the user does, such as “Earn points on an order”.', 'Fill in the tester and the result. Add more journeys the same way.', 'When the results are in, fill in **Signed off by**.'],
+        see: ['A status box: Nothing recorded, Still to run, Failed, Passed not signed off, or Signed off.', 'One block per journey: tester, result, date, reference, notes.', 'A tick box for a release that does not need UAT.'],
+        why: 'UAT must test what real users do, not what developers unit-tested. A Normal change to Production without signed-off UAT carries a warning. It is a warning, not a block.',
+        say: 'I work with product owners so UAT scripts follow real user journeys, and I make sign-off a visible gate with clear go/no-go criteria.',
+        run: async () => {
+          const d = page.getByRole('dialog');
+          const uat = d.getByRole('group', { name: 'User acceptance testing (UAT)' });
+          await uat.scrollIntoViewIfNeeded();
+          await click(uat.getByRole('button', { name: 'Add a journey' }));
+          await fill(uat.getByLabel('Journey 1', { exact: true }), 'Earn points on an order');
+          await fill(uat.getByLabel('Tester'), 'Product owner');
+          await pick(uat.getByLabel('Result'), 'pass');
+          await click(uat.getByRole('button', { name: 'Add a journey' }));
+          await fill(uat.getByLabel('Journey 2', { exact: true }), 'Spend points at checkout');
+          await uat.scrollIntoViewIfNeeded();
+          await pause(600);
+        },
+      },
+      {
+        id: 'dependencies',
+        title: 'Say what it waits for, and what it touches',
+        doThis: ['Scroll to **Dependencies**.', 'Use **Add a release this one waits for** to choose a release that must finish first.', 'Under **Systems it touches**, tick the systems this release changes.', 'Select **Preview impact**, then **Save changes**.'],
+        see: ['“Waits for” links, each with a Remove button.', 'A tick list of systems, such as Orders Database.', 'Saving is two steps on purpose: you always see the effect before it is stored.'],
+        why: 'Dependencies are how one late release delays another. Shared systems are how two unrelated teams break each other: both changing the same database at once.',
+        say: 'I map dependencies between releases and the systems they share, because most deployment collisions come from two teams touching the same thing.',
+        run: async () => {
+          const d = page.getByRole('dialog');
+          await d.getByRole('group', { name: 'Dependencies' }).scrollIntoViewIfNeeded();
+          const options = await d.getByLabel('Add a release this one waits for').locator('option').allInnerTexts();
+          await pick(d.getByLabel('Add a release this one waits for'), { label: options.find((t) => t.startsWith('Checkout Web 5.3 → Staging')) });
+          await click(d.getByLabel('Orders Database'));
+          await d.getByRole('group', { name: 'Dependencies' }).scrollIntoViewIfNeeded();
+          await pause(600);
+        },
+        after: async () => {
+          const d = page.getByRole('dialog');
+          await click(d.getByRole('button', { name: 'Preview impact' }));
+          await click(d.getByRole('button', { name: 'Save changes' }));
+          await page.getByRole('dialog').waitFor({ state: 'detached' });
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 4. Milestones and the critical path',
+    intro: 'A milestone is a promise with a date, such as a go-live. The app works out which releases it depends on and which of them have no room to slip.',
+    steps: [
+      {
+        id: 'milestones',
+        title: 'Open the milestones',
+        doThis: ['Select **Milestones** in the header.', 'Read the first one: its status, its due date, and the table of releases.', 'Numbered rows are the **critical path**.'],
+        see: ['**Tight:** it finishes on time with less than a day to spare.', 'Three production releases numbered 1, 2, 3 with 2 hours of spare time each.', 'Earlier staging releases with 12 days of spare time: they have room.'],
+        why: 'The critical path is the chain where any delay moves the finish date. It tells you where to spend your attention, and where you can relax.',
+        say: 'For every go-live I know the critical path: the few releases with no slack, which are the only ones that can make us late.',
+        run: async () => {
+          await click(header('Milestones'));
+          await page.getByRole('dialog', { name: 'Milestones' }).waitFor();
+          await pause(700);
+        },
+      },
+      {
+        id: 'path',
+        title: 'Show the path on the calendar',
+        doThis: ['In the milestone’s box, select **Show on calendar**.', 'Select **Timeline by team**.', 'Releases on the path have a heavy border. Critical ones carry their number.'],
+        see: ['A dark flag with a diamond at the milestone’s due date.', 'A dashed line down the timeline at that moment.', 'Strips numbered 1, 2, 3 stacked against the deadline.'],
+        why: 'A list of dates does not show risk. Seeing three back-to-back production releases pressed against a deadline does.',
+        say: 'I show leadership the path to a go-live on the calendar, so the risk is obvious without reading a status report.',
+        run: async () => {
+          await click(page.getByRole('dialog', { name: 'Milestones' }).getByRole('region', { name: /Checkout relaunch go-live/ }).getByRole('button', { name: 'Show on calendar' }));
+          await click(page.getByRole('button', { name: 'Timeline by team' }));
+          await pause(800);
+        },
+      },
+      {
+        id: 'spare',
+        title: 'See how much spare time is really usable',
+        doThis: ['In the toolbar, set **Show path to milestone** to “Mobile app marketing launch”.', 'Select the strip “Android App 7.3 → Production”.', 'Scroll to **Milestones and spare time**.'],
+        see: ['**Spare time: 5d 1h.** How much later it could finish before the milestone is missed.', '**Usable: 2d 7h.** A freeze for the mobile team takes the rest away.', 'The yellow note names the rule that is in the way.'],
+        why: 'Spare time on paper is not the same as spare time you can use. A freeze, a blackout or a booked environment can swallow most of it.',
+        say: 'I separate theoretical slack from usable slack, because a freeze window can turn five days of float into two.',
+        run: async () => {
+          await pick(page.getByLabel('Show path to milestone'), { label: 'Mobile app marketing launch' });
+          await click(strip('Android App 7.3 → Production'));
+          const section = page.getByRole('dialog').getByRole('region', { name: 'Milestones and spare time' });
+          await section.scrollIntoViewIfNeeded();
+          await pause(800);
+        },
+        after: async () => {
+          await page.keyboard.press('Escape');
+          await page.getByLabel('Show path to milestone').selectOption('');
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 5. Setting up the rules',
+    intro: 'Set up holds everything around the releases: who owns what, the windows, the bookings, the systems, and how spare time is counted.',
+    steps: [
+      {
+        id: 'windows',
+        title: 'Add a repeating maintenance window',
+        doThis: ['Select **Set up**, then **Windows**.', 'Choose the kind, type a name, and set from and until.', 'Tick **Repeat every week** and say for how many weeks.', 'Select **Add … windows**.'],
+        see: ['**Maintenance window:** the only time a Normal change to Production is allowed.', '**Blackout** and **Freeze:** times when no release may run.', 'Each window in the list has **Change** and **Remove**. A series can be changed or removed together.'],
+        why: 'Maintenance windows tell teams when they may change production. Blackouts tell them when they must not. Putting both on the calendar removes the need to ask.',
+        say: 'I publish maintenance windows and blackout periods on the change calendar, so teams self-serve instead of asking permission for every date.',
+        run: async () => {
+          await click(header('Set up'));
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Windows' }));
+          await fill(s.getByLabel('Name'), 'Sunday patching');
+          await fill(s.getByLabel('From'), '2026-10-11T06:00');
+          await fill(s.getByLabel('Until'), '2026-10-11T10:00');
+          await pick(s.getByLabel('Applies to environment'), { label: 'Production' });
+          await click(s.getByLabel('Repeat every week'));
+          await fill(s.getByLabel(/For how many weeks/), '6');
+          await s.getByRole('form', { name: 'Add a window' }).scrollIntoViewIfNeeded().catch(() => {});
+          await pause(600);
+        },
+        after: async () => {
+          await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Add 6 windows' }));
+        },
+      },
+      {
+        id: 'working-time',
+        title: 'Count spare time in working hours',
+        doThis: ['Still in **Set up**, select **Working time**.', 'Tick **Count spare time in working hours only**.', 'Choose the working days and hours, then **Save working time**.'],
+        see: ['Days of the week and a begin and finish time.', 'After saving, every spare-time figure reads like “2 working days 3h”.'],
+        why: 'A release that finishes Friday evening with a milestone on Monday morning has 65 hours on the clock but about one hour that anyone is at work.',
+        say: 'I measure slack in working hours, not clock hours, because a weekend is not time a team can use.',
+        run: async () => {
+          const s = page.getByRole('dialog', { name: 'Set up' });
+          await click(s.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Working time' }));
+          await click(s.getByLabel('Count spare time in working hours only'));
+          await pause(600);
+        },
+        after: async () => {
+          // Left unsaved: the rest of the tour uses clock hours, like the demo.
+          await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Done' }));
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 6. Before the release: UAT and the CAB',
+    intro: 'Two things happen before a change goes to production: users test it, and the Change Advisory Board reviews it.',
+    steps: [
+      {
+        id: 'uat',
+        title: 'Run a UAT round',
+        doThis: ['Select **UAT** in the header.', 'Choose a round at the top: every release, one week, or one milestone.', 'Change a result straight from the list when one arrives by email.', 'Look at **Results still owed** at the bottom to see who to chase.'],
+        see: ['Four totals: releases signed off, journeys passed, failed, still to run.', 'Each release with its journeys and a status box.', '**Download form for testers** makes an Excel form. **Import results** reads it back. **Export summary to Excel** is for the official record.'],
+        why: 'Collecting UAT results is chasing. One page that batches the releases going out together and lists who still owes a result turns that into a checklist.',
+        say: 'I batch UAT by release train and track every user journey to sign-off, so the go/no-go decision is based on evidence, not on who replied to an email.',
+        run: async () => {
+          await click(header('UAT'));
+          await page.getByRole('heading', { level: 1, name: 'User acceptance testing' }).waitFor();
+          const options = await page.getByLabel('Round', { exact: true }).locator('option').allInnerTexts();
+          await pick(page.getByLabel('Round', { exact: true }), { label: options.find((t) => t.startsWith('For milestone: Checkout relaunch')) });
+          await pause(800);
+        },
+        after: async () => {
+          await click(page.getByRole('button', { name: 'Back to calendar' }));
+        },
+      },
+      {
+        id: 'cab',
+        title: 'Print the CAB agenda',
+        doThis: ['Select **CAB agenda** in the header.', 'Use the arrows to choose the week.', 'Select **Print agenda**.'],
+        see: ['The four roles that must attend: Change Manager, Operations, Development, Business / Product.', 'Normal changes to approve, Emergency changes to review, Standard changes for information.', 'For each change: risk, whether its request is complete, its UAT status, and any milestone it is critical to.', 'Milestones, conflicts to resolve, and open risks.'],
+        why: 'A Change Advisory Board does not need to be a heavy committee. Four roles and a one-page agenda built from the calendar is enough to make good decisions quickly.',
+        say: 'I start with a minimum viable CAB: a change manager plus operations, development and product, working from an agenda generated straight from the calendar.',
+        run: async () => {
+          await click(header('CAB agenda'));
+          await page.getByRole('heading', { name: 'Change Advisory Board agenda' }).waitFor();
+          await click(page.getByRole('button', { name: 'Next week' }));
+          await click(page.getByRole('button', { name: 'Next week' }));
+          await pause(800);
+        },
+        after: async () => {
+          await click(page.getByRole('button', { name: 'Back to calendar' }));
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 7. After the release: measuring it',
+    intro: 'Once a release has run, you record how it went. Those records become the four DORA metrics.',
+    steps: [
+      {
+        id: 'outcome',
+        title: 'Record how a release went',
+        doThis: ['Open a Production release that has run.', 'Set **Status** to **Completed**.', 'Under **How it went**, fill in when work began.', 'If it caused a failure, tick the box and fill in when service was restored.', 'Preview and save.'],
+        see: ['**Work began** gives the lead time.', '**It caused a failure in production** gives the failure rate.', '**Service restored** gives the time to recovery.'],
+        why: 'You cannot improve what you do not measure. Three facts per release, recorded honestly, are enough to produce all four metrics.',
+        say: 'After every production release I record three facts: when work started, whether it failed, and when service was restored. That is all DORA needs.',
+        run: async () => {
+          // Reached from the UAT page, which lists it by name wherever the calendar happens to be.
+          await header('UAT').click();
+          await page.getByRole('button', { name: 'Open Loyalty API 1.0 → Production' }).click();
+          const d = page.getByRole('dialog');
+          await d.getByRole('group', { name: 'Schedule' }).scrollIntoViewIfNeeded();
+          await pick(d.getByLabel('Status'), 'completed');
+          await fill(d.getByLabel('Work began (first commit)'), '2026-10-12T09:00');
+          await click(d.getByLabel(/It caused a failure in production/));
+          await fill(d.getByLabel('Service restored'), '2026-10-17T13:30');
+          await d.getByRole('group', { name: 'How it went' }).scrollIntoViewIfNeeded();
+          await pause(700);
+        },
+        after: async () => {
+          await page.keyboard.press('Escape');
+        },
+      },
+      {
+        id: 'dora',
+        title: 'Read the DORA metrics',
+        doThis: ['Select **DORA metrics** in the header.', 'Read the four tiles: the current figure, the baseline, and better or worse.', 'Use the buttons above the bar graph to switch metric.', 'Grey bars are the baseline weeks, blue bars are the weeks since.'],
+        see: ['**Deployment Frequency:** how often changes reach production. Higher is better.', '**Lead Time for Changes:** how long a change waits to reach production. Lower is better.', '**Mean Time to Recovery:** how long service takes to come back. Lower is better.', '**Change Failure Rate:** how many deployments cause a failure. Lower is better.'],
+        why: 'Two of the four measure speed and two measure stability. Watching them together stops you buying speed with outages, or stability with stagnation.',
+        say: 'I measure the release process with the four DORA metrics, against a baseline, so I can show leadership both velocity and stability improving.',
+        run: async () => {
+          await click(header('DORA metrics'));
+          await page.getByRole('heading', { level: 1, name: 'DORA metrics' }).waitFor();
+          await pause(900);
+        },
+      },
+      {
+        id: 'dora-teams',
+        title: 'Compare teams, and export the report',
+        doThis: ['Scroll to **Compare** and choose **By team** or **By product**.', 'Select a team’s name to see its own tiles and charts.', 'Select **Save as PDF** for a report, or **Export to Excel** for a formatted workbook.'],
+        see: ['One row per team with the four metrics and an arrow against that team’s own history.', 'The PDF has all four charts. The workbook has five sheets with colour-coded verdicts.'],
+        why: 'An average hides the team that is struggling. Comparing teams shows where to help, and a report you can hand over makes the improvement visible to people who never open the tool.',
+        say: 'I break the metrics down by team to find where coaching is needed, and I report them to leadership monthly in a format they can read in two minutes.',
+        run: async () => {
+          await page.getByRole('heading', { name: 'Compare' }).scrollIntoViewIfNeeded();
+          await pause(800);
+        },
+        after: async () => {
+          await click(page.getByRole('button', { name: 'Back to calendar' }));
+        },
+      },
+    ],
+  },
+  {
+    part: 'Part 8. Using it for real',
+    intro: 'The demo is for learning. For your own work, you clear it and keep your data somewhere safe.',
+    steps: [
+      {
+        id: 'data',
+        title: 'Go live and choose where your data lives',
+        doThis: ['Select **Set up**, then **Your data**.', 'To start your own schedule, select **Go live: clear demo data**.', 'To keep your data in a folder on your computer, select **Keep my data in a folder…**.', 'Select **Download all data** now and then for a backup.'],
+        see: ['Where your data is kept right now.', 'A folder keeps a dated backup every day and notices if a file is changed outside the app.', 'The line under the app’s title always says where your data is.'],
+        why: 'A calendar people rely on has to be trustworthy. That means it survives a browser clean-out, it is backed up, and tampering is noticed.',
+        say: 'I treat the release calendar as a system of record: backed up daily, with an audit trail, so its history can be trusted in a post-incident review.',
+        run: async () => {
+          await click(page.getByRole('button', { name: 'Month', exact: true }));
+          await click(header('Set up'));
+          await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Your data' }));
+          await pause(800);
+        },
+        after: async () => {
+          await click(page.getByRole('dialog', { name: 'Set up' }).getByRole('button', { name: 'Done' }));
+        },
+      },
+    ],
+  },
+];
+
+// ---------- run it ----------
+let n = 0;
+const done = [];
+for (const part of tour) {
+  for (const step of part.steps) {
+    n += 1;
+    const file = `${String(n).padStart(2, '0')}-${step.id}.png`;
+    process.stdout.write(`${String(n).padStart(2, ' ')}. ${step.title} ... `);
+    await caption(`${n}. ${step.title}`, step.doThis[0].replace(/\*\*/g, ''));
+    await step.run();
+    // The picture is taken without the caption bar; the video keeps it.
+    await hideCaption();
+    await page.screenshot({ path: join(OUT, file) });
+    await caption(`${n}. ${step.title}`, step.say);
+    await showCaption();
+    await pause(3800);
+    if (step.after) await step.after();
+    done.push({ ...step, n, file, part: part.part });
+    console.log('ok');
+  }
+}
+await caption('That is the whole tool.', 'Open the User guide in the header for every detail, including what the tool cannot do.');
+await pause(3500);
+await context.close();
+await browser.close();
+
+if (VIDEO) {
+  const recorded = readdirSync(OUT).find((f) => f.endsWith('.webm'));
+  if (recorded) {
+    const webm = join(OUT, 'walkthrough.webm');
+    renameSync(join(OUT, recorded), webm);
+    // MP4 plays everywhere and is a quarter of the size. Needs ffmpeg; without it the .webm is kept.
+    const mp4 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', webm, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', join(OUT, 'walkthrough.mp4')]);
+    if (mp4.status === 0) rmSync(webm);
+    else console.log('ffmpeg is not installed, so the video was left as walkthrough.webm. Install ffmpeg and run again for an .mp4.');
+  }
+}
+
+// ---------- write the guide ----------
+const md = [];
+md.push('# Walkthrough: using Release Control Tower from top to bottom');
+md.push('');
+md.push('This is a guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job.');
+md.push('');
+md.push('- **Time:** about 30 minutes if you follow along in the app.');
+md.push('- **You need:** the app open on its demo data. The pictures were taken on the demo with the date fixed at 7 October 2026, so your dates will differ but the screens will match.');
+md.push(`- **Prefer to watch?** [walkthrough/walkthrough.mp4](walkthrough/walkthrough.mp4) is the same tour as a ${VIDEO ? 'captioned screen recording' : 'video'} with no sound.`);
+md.push('- **Reference:** the [User guide](USER-GUIDE.md) has every detail and a full list of what the tool cannot do.');
+md.push('');
+md.push('Each step ends with **In an interview**: one sentence that says what you do as a release manager, in your own voice, with the tool as your evidence.');
+md.push('');
+md.push('## Contents');
+md.push('');
+for (const part of tour) {
+  md.push(`- **${part.part}**`);
+  for (const s of done.filter((d) => d.part === part.part)) md.push(`  - [${s.n}. ${s.title}](#${s.n}-${s.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ /g, '-')})`);
+}
+md.push('');
+for (const part of tour) {
+  md.push(`## ${part.part}`);
+  md.push('');
+  md.push(part.intro);
+  md.push('');
+  for (const s of done.filter((d) => d.part === part.part)) {
+    md.push(`### ${s.n}. ${s.title}`);
+    md.push('');
+    md.push('**Do this**');
+    md.push('');
+    s.doThis.forEach((line, i) => md.push(`${i + 1}. ${line}`));
+    md.push('');
+    md.push(`![${s.title}](walkthrough/${s.file})`);
+    md.push('');
+    md.push('**What you are looking at**');
+    md.push('');
+    for (const line of s.see) md.push(`- ${line}`);
+    md.push('');
+    md.push(`**Why a release manager cares.** ${s.why}`);
+    md.push('');
+    md.push(`> **In an interview:** “${s.say}”`);
+    md.push('');
+  }
+}
+md.push('## Where to go next');
+md.push('');
+md.push('- Do the tour once more without the guide, on the demo.');
+md.push('- Then go live: clear the demo and build a small schedule of your own (three teams, a maintenance window, one milestone).');
+md.push('- Read the limitations in the [User guide](USER-GUIDE.md#limitations). Knowing what a tool cannot do is part of knowing it.');
+md.push('- To rebuild this walkthrough after the tool changes: `node scripts/walkthrough.mjs`.');
+md.push('');
+writeFileSync('docs/WALKTHROUGH.md', md.join('\n'));
+
+// The same guide as one page that opens straight from the folder, with the video on top.
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+const html = [];
+html.push('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
+html.push('<title>Walkthrough: Release Control Tower</title>');
+html.push('<style>body{font:17px/1.55 system-ui,sans-serif;color:#18222F;background:#F6F8FB;margin:0}main{max-width:60rem;margin:0 auto;padding:1.5rem 1rem 4rem}h1{font-size:2rem;line-height:1.2}h2{margin-top:3rem;border-bottom:2px solid #18222F;padding-bottom:.3rem}h3{margin-top:2.5rem}img,video{max-width:100%;border:1px solid #D3DAE3;border-radius:6px;background:#fff}blockquote{margin:1rem 0;padding:.75rem 1rem;background:#FBF1DF;border-left:4px solid #B9770E;border-radius:4px}nav{background:#fff;border:1px solid #D3DAE3;border-radius:6px;padding:1rem}nav ol{margin:.25rem 0 .75rem}a{color:#1D5BB8}.why{background:#fff;border:1px solid #D3DAE3;border-radius:6px;padding:.75rem 1rem}</style></head><body><main>');
+html.push('<h1>Walkthrough: using Release Control Tower from top to bottom</h1>');
+html.push('<p>A guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job. The pictures were taken on the demo data with the date fixed at 7 October 2026, so your dates will differ but the screens will match.</p>');
+if (VIDEO) html.push('<h2>Watch it</h2><p>The same tour as a captioned screen recording, with no sound.</p><video controls preload="metadata" src="walkthrough.mp4"></video>');
+html.push('<h2>Contents</h2><nav>');
+for (const part of tour) {
+  html.push(`<strong>${esc(part.part)}</strong><ol start="${done.find((d) => d.part === part.part).n}">`);
+  for (const s of done.filter((d) => d.part === part.part)) html.push(`<li><a href="#step-${s.n}">${esc(s.title)}</a></li>`);
+  html.push('</ol>');
+}
+html.push('</nav>');
+for (const part of tour) {
+  html.push(`<h2>${esc(part.part)}</h2><p>${esc(part.intro)}</p>`);
+  for (const s of done.filter((d) => d.part === part.part)) {
+    html.push(`<h3 id="step-${s.n}">${s.n}. ${esc(s.title)}</h3><p><strong>Do this</strong></p><ol>${s.doThis.map((l) => `<li>${rich(l)}</li>`).join('')}</ol>`);
+    html.push(`<img src="${s.file}" alt="${esc(s.title)}" loading="lazy">`);
+    html.push(`<p><strong>What you are looking at</strong></p><ul>${s.see.map((l) => `<li>${rich(l)}</li>`).join('')}</ul>`);
+    html.push(`<p class="why"><strong>Why a release manager cares.</strong> ${esc(s.why)}</p>`);
+    html.push(`<blockquote><strong>In an interview:</strong> “${esc(s.say)}”</blockquote>`);
+  }
+}
+html.push('</main></body></html>');
+writeFileSync(join(OUT, 'index.html'), html.join('\n'));
+console.log(`\n${done.length} steps. Wrote docs/WALKTHROUGH.md, ${OUT}/index.html${VIDEO ? ` and ${OUT}/walkthrough.mp4` : ''}.`);

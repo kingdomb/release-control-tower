@@ -8,6 +8,8 @@ Filter it to one team and it becomes a **regular release calendar**. Both are th
 
 **Live:** https://kingdomb.github.io/release-control-tower/
 
+**Learn it in 30 minutes:** the [Walkthrough](docs/WALKTHROUGH.md) tours the whole tool with a screenshot for every step, and the same tour as a [3-minute video](docs/walkthrough/walkthrough.mp4).
+
 **How to use it:** [User guide](docs/USER-GUIDE.md), in plain language, including an honest list of [limitations](docs/USER-GUIDE.md#limitations). The same guide opens inside the app from **User guide** in the header.
 
 Built to demonstrate release-management practice: ITIL change classes, a minimum viable CAB, guardrail windows, and a project that ships under the same release discipline it models (gated CI, semantic versions, a changelog, a go/no-go checklist, and a rollback runbook).
@@ -146,7 +148,7 @@ src/
   views/         calendar (FullCalendar MIT plugins), swimlane timeline, lanes
   components/    header, conflict panel, what-if bar, release drawer, dialogs, milestones, user guide
 e2e/             Playwright: acceptance flows, layout QA at 14 widths, axe checks
-docs/            user guide, live copy setup (Linux and Windows), folder storage, Phase 2 design, release checklist, rollback runbook, go/no-go
+docs/            walkthrough (guide, screenshots, video), user guide, live copy setup (Linux and Windows), folder storage, Phase 2 design, release checklist, rollback runbook, go/no-go
 ```
 
 FullCalendar's resource-timeline is a premium plugin whose free licences are GPL or non-commercial only, so the swimlane timeline is built in-house.

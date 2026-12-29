@@ -2,6 +2,8 @@
 
 This guide explains how to use the app, in plain terms, and is honest about what it cannot do. The same text opens inside the app from **User guide** in the header.
 
+New to the tool? Start with the walkthrough instead: the repository file `docs/WALKTHROUGH.md` tours everything in order with a picture for every step, and `docs/walkthrough/walkthrough.mp4` is the same tour as a short video.
+
 ## What the app is for
 
 Many teams ship software changes ("releases") into the same systems. Release Control Tower puts every team's releases on one calendar and warns you about clashes before they happen.

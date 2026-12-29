@@ -18,7 +18,8 @@
     "qa": "playwright test e2e/layout.spec.ts",
     "prelive:setup": "node scripts/check-node.mjs",
     "live:setup": "node scripts/live/setup.mjs",
-    "live:check": "node scripts/live/smoke.mjs"
+    "live:check": "node scripts/live/smoke.mjs",
+    "walkthrough": "node scripts/walkthrough.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",

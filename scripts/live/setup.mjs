@@ -14,7 +14,7 @@
 //
 // It never asks for a GitHub password or token. Signing in is done by GitHub's own tool (`gh auth login`).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -86,6 +86,10 @@ function launchers(live, data) {
   copyFileSync(join(here, 'serve.mjs'), join(live, 'serve.mjs'));
   copyFileSync(join(here, 'sync-to-github.mjs'), join(live, 'sync-to-github.mjs'));
   write(join(live, 'live.config.json'), `${JSON.stringify({ dataDir: data, sourceDir: source, port: PORT }, null, 2)}\n`);
+
+  // The walkthrough (guide, pictures, video) travels with the live copy, to open without the source project.
+  const tour = join(source, 'docs', 'walkthrough');
+  if (existsSync(join(tour, 'index.html'))) cpSync(tour, join(live, 'walkthrough'), { recursive: true });
 
   // Where Node is right now. The launchers try this first, then look for Node themselves,
   // so they keep working after Node is updated or moved.
@@ -368,6 +372,8 @@ Leave the start window open while you use the app. To stop, press **Ctrl+C** in 
 
 Use **Chrome** or **Edge**. Firefox and Safari cannot save to a folder.
 
+**New to the tool?** Open \`walkthrough/index.html\` in this folder. It tours the whole tool in order, with a picture for every step and a short video at the top.
+
 ## If it will not start: check Node.js
 
 The app is shown in your browser by a small program that needs **Node.js 20.19 or later**. If Node.js is missing or was removed, the start command stops and prints a box that begins **PROBLEM** and lists what to do. In short:
@@ -441,6 +447,7 @@ Then reload the browser tab. Your data is not touched. \`VERSION.txt\` says whic
 | File | Purpose |
 | --- | --- |
 | \`START-HERE.md\` | This page. |
+| \`walkthrough/\` | A guided tour of the tool: open \`index.html\`. |
 | \`start.sh\`, \`start.cmd\` | Start the app (Linux/macOS, Windows). |
 | \`update.sh\`, \`update.cmd\` | Rebuild the app from the source project. |
 | \`serve.mjs\` | The small program that shows the app in your browser. |
