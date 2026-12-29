@@ -117,6 +117,22 @@ The line above the calendar is where to look first each day. It shows a count, h
 
 Overdue lines come first, then the rest in date order. When there is nothing, the line says so.
 
+### Clearing a line
+
+1. Select **Show** on the line.
+2. Select **Open release** (or **Open milestones**) on the entry.
+3. Do what it names:
+
+| Label | How to clear it |
+| --- | --- |
+| Overdue (outcome) | Set the release's **Status** to Completed or Cancelled, preview, and save. |
+| Due or Overdue (review) | Fill in **Review held on** under Post-release review, preview, and save. |
+| Not ready / Check (Production) | Fix the readiness lines it lists: sign off UAT, pass or waive the gates, record the strategy, complete the change request, or settle the conflicts. |
+| Not ready / Check (elsewhere) | Settle the release's conflicts, for example with a **Move to…** suggestion. |
+| Late / Tight | Move a release on the critical path earlier, move the milestone's due date, or take a release off the milestone. |
+
+The count updates as soon as you save. A release moved to more than 7 days away leaves the list until it comes back inside the week.
+
 It adds no new rules. Every line comes from a check, a readiness line or a milestone status described elsewhere in this guide. It only picks out the ones that are close in time.
 
 ## Fixing a conflict
@@ -156,16 +172,37 @@ Select **Set up** in the header. It has eight parts.
 
 ### Teams and products
 
-- Add a team, then add products to it. New release can also create both as you type.
-- **Rename** a team. **Change** a product to rename it or move it to another team. Every release, milestone and metric stays attached.
-- A product can be removed once it has no releases, and a team once it has no products.
+A team owns products. A release belongs to one product. Every view, filter and metric is grouped by these.
+
+To add:
+
+1. Scroll to the bottom of the tab.
+2. Type a name under **New team** and select **Add team**.
+3. Type a name under **New product**, choose the team under **Owned by**, and select **Add product**.
+
+New release can also create a team and a product as you type: choose **New team…** there.
+
+To change:
+
+- **Rename** next to a team: type the new name and select **Save**.
+- **Change** next to a product: rename it, or move it to another team.
+- The new name shows everywhere at once. Every release, milestone and metric stays attached.
+
+To remove:
+
+- **Remove** next to a product works once it has no releases.
+- **Remove** next to a team works once it has no products.
+- Until then the button is greyed out. Hover over it to see why.
+
+Two teams cannot have the same name. **Undo** takes back any of these.
 
 ### Environments
 
 This says how each environment is used. It only records it: the app does not create environments.
 
 - **Shared** (the default): every team uses the same one in turn. The app flags two releases, or a release and a booking, that want it at once.
-- **Ephemeral:** every change gets its own temporary copy. Tick **Ephemeral** for Dev or Staging/UAT. Releases and bookings there are no longer checked for double-booking. Bookings still show on the Environments view.
+- **Ephemeral:** every change gets its own temporary copy. Tick **Ephemeral** for Dev or Staging/UAT. Releases and bookings there are no longer checked for double-booking. Bookings still show on the Environments view. The word "Ephemeral" appears under the environment's name on that view.
+- Each box also says how many releases go to that environment, and how many of them already use a temporary copy of their own.
 - **Production is always shared.** There is one Production.
 - If only some teams have temporary environments, leave the environment shared and tick **It uses its own temporary (ephemeral) environment** on those releases instead.
 
@@ -178,14 +215,38 @@ This says how each environment is used. It only records it: the app does not cre
 
 ### Bookings
 
-- Reserve an environment for something that is not a release, such as a test cycle.
-- **Change** or **Remove** any booking.
+A booking reserves an environment for something that is not a release, such as a test cycle, a demo or a training day.
+
+To add one:
+
+1. Under **Add a booking**, type what it is for in **What for** and who it is for in **Booked by**.
+2. Choose the **Environment**.
+3. Set **From** and **Until**.
+4. Select **Add booking**.
+
+To change or remove one, use **Change** or **Remove** next to it in the list. Whole-day bookings come from an import and cannot be changed here.
+
+What a booking does:
+
+- It is drawn as a grey dashed box on the **Environments** view. That is the only view that shows bookings.
+- A release that overlaps it on the same shared environment is flagged as **Environment double-booking**. So are two bookings that overlap each other.
+- On an ephemeral environment, and for a release marked as using its own temporary environment, it is still drawn but nothing is flagged.
+- It is not a release: it has no change request, UAT or gates, and it is not in the calendar export.
 
 ### Systems
 
 Systems are the things releases change: a database, a service, a cluster.
 
-- Add a system, and say what it **depends on** if anything (for example, the Orders App depends on the Orders Database).
+To add one:
+
+1. Type a name under **New system**.
+2. If it relies on another system, choose that under **Depends on** (for example, the Orders App depends on the Orders Database). Otherwise leave it at Nothing.
+3. Select **Add system**.
+
+**Change** renames a system or changes what it depends on. **Remove** works once no release touches it and no other system depends on it.
+
+Then use it:
+
 - In a release's details, tick the systems it touches under **Systems it touches**.
 - Two releases that touch the same system at the same time are flagged, even if they are different products.
 - When you try out a move, the ripple effect includes releases to systems that depend on the one you moved.
@@ -196,7 +257,16 @@ A gate is something every Normal change to Production must pass before it goes: 
 
 - A new schedule has no gates, so nothing is asked for.
 - **Add these three** adds the common ones: Accessibility, Data privacy and Security scan.
-- Add your own with a name and a line saying what passing means. **Change** or **Remove** any gate. Removing a gate removes the results recorded against it.
+
+To add your own:
+
+1. Type a **Gate name**.
+2. Under **What passing means**, type one line saying what counts as a pass.
+3. Select **Add gate**.
+
+**Change** edits a gate. **Remove** deletes it, along with the results recorded against it; **Undo** brings them back.
+
+What happens when you add a gate: every Normal change to Production that has not run yet shows **Release gate not passed** until that gate is passed or waived on it. Expect the conflict count to jump. It is a warning and never stops a release. See Release gates below for recording results.
 
 ### Working time
 
@@ -436,10 +506,17 @@ The strategy appears on the CAB agenda and in the readiness review. A release wi
 
 A feature flag is an on/off switch built into the software. The code goes live switched off, the feature is turned on later, and it can be turned off again without a deployment.
 
-- Tick **It is behind a feature flag** if the change has one. You can add the flag's name.
+1. Open the release.
+2. Under **Schedule**, below **How it is deployed**, tick **It is behind a feature flag**.
+3. Optionally type the flag's name in **Flag name**.
+4. Preview and save.
+
+- Untick it to remove the note. The flag name is cleared with it.
 - It is optional. Leaving it blank raises no warning.
 - It goes with any strategy: a change can be deployed blue/green and sit behind a flag.
 - The CAB agenda and the readiness review show it next to the strategy, for example "Canary, behind a feature flag (new-checkout)".
+- With a flag ticked but no strategy chosen, the readiness review reads "Behind a feature flag; strategy not recorded" and still marks the line "Check". The flag does not stand in for a strategy.
+- A screen reader hears "behind a feature flag" in the description of the release's strip on the calendar.
 - The app only notes that a flag is used. It does not switch flags on or off.
 
 ## Shared and ephemeral environments
@@ -456,7 +533,13 @@ Test environments are used in one of two ways.
 You can record it in two places:
 
 - **For a whole environment:** Set up, Environments, tick **Ephemeral**.
-- **For one release:** in the release details, tick **It uses its own temporary (ephemeral) environment**.
+- **For one release:** open the release and, under **Schedule**, tick **It uses its own temporary (ephemeral) environment**. Then preview and save. The tick is offered for Dev and Staging/UAT releases while that environment is shared. If the whole environment is already ephemeral, a note says so instead.
+
+Where you see it afterwards:
+
+- The double-booking conflict for that release disappears from the conflict column.
+- On the Environments view, the release is no longer red for that reason. Bookings stay drawn.
+- The CAB agenda adds "(its own temporary copy)" after the environment's name.
 
 Every other check still applies to these releases: time overlap on the same product, blackouts and freezes, dependency order, and the change request.
 
@@ -515,10 +598,20 @@ Until a review is recorded, the release shows **Post-release review due**, with 
 ## Bringing in your own schedule
 
 1. Select **Import**, then **Download CSV template**.
-2. Fill in one row per release. Required columns: `title`, `team`, `product`, `environment`, `start`, `end`.
-3. Choose your file. The app matches columns by name. Correct any it got wrong.
-4. Review the result. Rows with a problem are listed with the row number and the exact reason. Good rows are still imported.
-5. Choose **Add to current data** or **Replace current data**, then import.
+2. Open the template in Excel or any spreadsheet. Fill in one row per release. Required columns: `title`, `team`, `product`, `environment`, `start`, `end`. Save it as CSV.
+3. Select **Choose file** and pick it. "Selected:" shows its name.
+4. Under **2. Match your columns**, each field has a drop-down showing which column of your file it will read, with an example value underneath. The app matches columns by name. Correct any it got wrong. Leave optional fields at "Not in file" to skip them. A red line names any required field still unmatched.
+5. Under **3. Review**, choose **Add to current data** or **Replace current data**.
+6. Read how many rows are ready and how many are rejected. Rejected rows are listed with the row number and the exact reason, for example an end before the start. Good rows are still imported.
+7. Select **Import … releases**.
+8. Check the result: the **Last change** line above the calendar says what was imported. If it is wrong, select **Undo**.
+
+What importing does:
+
+- Teams, products and systems named in the file are created if they do not exist yet. Names are matched ignoring capital letters, so "Checkout" and "checkout" are the same team, but "Checkout team" would be a new one.
+- With **Add**, a row whose `id` matches an existing release updates that release. Rows without an `id` are added as new.
+- With **Replace**, everything you had is removed first. Undo brings it back.
+- Imported releases are checked like any others, so new conflicts may appear.
 
 | Column | What to put in it |
 | --- | --- |
@@ -535,8 +628,32 @@ The **JSON template** shows the full format, including windows, bookings and mil
 ## Getting the schedule out
 
 - **Set up, Your data, Download all data** saves everything in one file. Use it as a backup, or to move to another browser with Import.
-- **Export .ics** downloads a calendar file for all teams or one team. Open it in Outlook, Google Calendar or Apple Calendar. It contains the releases, the windows and the milestone due dates.
+- **Export .ics** downloads a calendar file. See Sending the calendar to Outlook or Google Calendar below.
 - **CAB agenda** and **User guide** both have a print button.
+
+### Sending the calendar to Outlook or Google Calendar
+
+1. Select **Export .ics** in the header.
+2. Under **Releases to include**, choose **All teams** or one team. The button shows how many releases will be in the file.
+3. Select **Download .ics**.
+4. Bring the file into your calendar:
+
+| Calendar | Steps |
+| --- | --- |
+| Outlook (desktop) | File, Open & Export, Import/Export, "Import an iCalendar (.ics) or vCalendar file", choose the file, then Import. |
+| Outlook on the web | Calendar, Add calendar, Upload from file, choose the file and a calendar, then Import. |
+| Google Calendar | Settings (the cog), Import & export, choose the file and which calendar to add it to, then Import. |
+| Apple Calendar | File, Import, choose the file. |
+
+What is in the file:
+
+- Each release as one entry: title, begin and finish time, team, product, environment, change class and status, plus the change request's description and rollback plan when they are filled in. A Planned release shows as tentative.
+- Blackouts, freezes and maintenance windows, as entries that do not mark you busy.
+- Milestone due dates.
+
+What is not: bookings, conflicts, UAT results, gates and reviews.
+
+It is a snapshot. The calendar app does not update when the schedule changes; export and import again. Importing into a separate calendar (for example one called "Releases") makes it easy to delete the old copy first.
 
 ## Keyboard and accessibility
 
