@@ -54,11 +54,12 @@ export function environmentLanes(ds: Dataset, releases: Release[], windows: Wind
   const lanes: Lane[] = ds.environments.map((e) => {
     const kind = KIND[e.kind] ?? e.kind;
     const same = kind.replace(/\W/g, '').toLowerCase() === e.name.replace(/\W/g, '').toLowerCase();
-    return { id: e.id, label: e.name, sublabel: same ? undefined : kind };
+    // An ephemeral environment is a lane of unrelated temporary copies, not one shared place.
+    return { id: e.id, label: e.name, sublabel: e.ephemeral ? 'Ephemeral' : same ? undefined : kind };
   });
   const items: LaneItem[] = [
     ...releases.map((r) => ({ id: r.id, laneId: r.environmentId, iv: toInterval(r, tz), release: r })),
-    ...ds.bookings.map((b) => ({
+    ...ds.bookings.filter((b) => !ds.environments.find((e) => e.id === b.environmentId)?.ephemeral).map((b) => ({
       id: b.id,
       laneId: b.environmentId,
       iv: toInterval(b, tz),

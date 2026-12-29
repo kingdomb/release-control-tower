@@ -1,4 +1,5 @@
-import { emptyDataset, type Dataset } from '../domain/types';
+import type { Dataset } from '../domain/types';
+import { upgradeDataset } from './upgrade';
 import { SCHEMA_VERSION, type DataSource, type StoredState } from './DataSource';
 
 const KEY = 'release-control-tower:v1';
@@ -52,7 +53,7 @@ export function migrate(parsed: { version?: number; dataset?: unknown; isDemo?: 
     if (parsed.isDemo) return null;
     return {
       version: SCHEMA_VERSION,
-      dataset: { ...emptyDataset(), ...(parsed.dataset as Partial<Dataset>) },
+      dataset: upgradeDataset(parsed.dataset as Partial<Dataset>),
       isDemo: false,
       savedAt: parsed.savedAt ?? new Date().toISOString(),
     };

@@ -11,14 +11,34 @@ import { needsUat, uatStatus, uatSummary } from './uat';
  */
 
 // ---------- deployment strategy ----------
-export const STRATEGIES: DeployStrategy[] = ['all-at-once', 'rolling', 'blue-green', 'canary', 'feature-flag'];
+export const STRATEGIES: DeployStrategy[] = ['all-at-once', 'rolling', 'blue-green', 'canary'];
 export const STRATEGY: Record<DeployStrategy, { label: string; meaning: string }> = {
   'all-at-once': { label: 'All at once', meaning: 'Everything is replaced in one go. Simple, but a failure hits everyone and rollback means deploying again.' },
   rolling: { label: 'Rolling', meaning: 'Servers are updated a few at a time, so the service stays up while it changes.' },
   'blue-green': { label: 'Blue/green', meaning: 'A second, identical environment gets the new version. Traffic is switched over, and switched back at once if it fails.' },
   canary: { label: 'Canary', meaning: 'A small share of users gets the new version first. It is widened only if error rates stay healthy.' },
-  'feature-flag': { label: 'Feature flag', meaning: 'The code goes live switched off. The feature is turned on later, separately, and can be turned off without a deployment.' },
 };
+
+/** What a feature flag is, for the form and the guide. */
+export const FLAG_MEANING =
+  'The code goes live switched off. The feature is turned on later, separately, and can be turned off again without a deployment. This tool only notes that a flag is used; it does not switch it.';
+
+/** How a release will be deployed, in a few words, including a feature flag if it has one. */
+export function deploymentText(r: Release): string | null {
+  const flag = r.featureFlag ? `behind a feature flag${r.featureFlagName?.trim() ? ` (${r.featureFlagName.trim()})` : ''}` : '';
+  if (r.strategy) return `${STRATEGY[r.strategy].label}${flag ? `, ${flag}` : ''}`;
+  return flag ? flag[0]!.toUpperCase() + flag.slice(1) : null;
+}
+
+// ---------- ephemeral environments ----------
+/**
+ * True when this release has an environment to itself: its environment is set up as ephemeral,
+ * or the release is marked as using a temporary one. Production is never ephemeral.
+ */
+export function isEphemeral(ds: Dataset, r: Release): boolean {
+  const env = ds.environments.find((e) => e.id === r.environmentId);
+  return !!env && env.kind !== 'prod' && (!!env.ephemeral || !!r.ephemeral);
+}
 
 // ---------- gates ----------
 export const GATE_STATUSES: GateStatus[] = ['pending', 'passed', 'failed', 'waived'];
@@ -130,7 +150,7 @@ export function releaseReadiness(ds: Dataset, r: Release, conflicts: Conflict[],
       key: 'strategy',
       label: 'Deployment',
       light: r.strategy ? 'ok' : 'warn',
-      text: r.strategy ? STRATEGY[r.strategy].label : 'Strategy not recorded',
+      text: r.strategy ? deploymentText(r)! : r.featureFlag ? `${deploymentText(r)}; strategy not recorded` : 'Strategy not recorded',
     },
     {
       key: 'path',

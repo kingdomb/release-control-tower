@@ -118,7 +118,9 @@ export const markDescription = (m: ChainMark) =>
 
 /** Accessible name and native tooltip for a strip. */
 export function stripDescription(release: Release, conflicts: Conflict[], when: string, mark?: ChainMark): string {
-  const head = `${release.title}, ${CHANGE_CLASS[release.changeClass].label} change, ${when}`;
+  // Said on the strip itself: these two change how the release should be read.
+  const notes = `${release.ephemeral ? ', own temporary environment' : ''}${release.featureFlag ? ', behind a feature flag' : ''}`;
+  const head = `${release.title}, ${CHANGE_CLASS[release.changeClass].label} change${notes}, ${when}`;
   const path = mark ? ` ${markDescription(mark)}` : '';
   if (!conflicts.length) return `${head}. No conflicts.${path}`;
   return `${head}. ${conflicts.length} conflict${conflicts.length > 1 ? 's' : ''}: ${conflicts

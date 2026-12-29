@@ -1,6 +1,6 @@
 import { DAY, overlaps, toInterval, type Interval } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Release } from '../domain/types';
-import { gateStatus, gateText, needsGates, needsReview, reviewHeld, STRATEGY } from '../data/readiness';
+import { deploymentText, gateStatus, gateText, isEphemeral, needsGates, needsReview, reviewHeld } from '../data/readiness';
 import { needsUat, uatStatus, uatSummary } from '../data/uat';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, type MilestonePlan } from '../engine/milestones';
@@ -22,7 +22,7 @@ export interface AgendaChange {
   uat: { text: string; ok: boolean } | null;
   /** Release gates, when they apply to this change. */
   gates: { text: string; ok: boolean } | null;
-  /** How it will be deployed, when recorded. */
+  /** How it will be deployed, when recorded, including a feature flag if it has one. */
   strategy: string | null;
 }
 
@@ -71,13 +71,13 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
       release: r,
       product: product?.name ?? r.productId,
       team: ds.teams.find((t) => t.id === product?.teamId)?.name ?? '-',
-      environment: ds.environments.find((e) => e.id === r.environmentId)?.name ?? r.environmentId,
+      environment: `${ds.environments.find((e) => e.id === r.environmentId)?.name ?? r.environmentId}${isEphemeral(ds, r) ? ' (its own temporary copy)' : ''}`,
       impactRisk: cr?.impactRisk ?? '',
       missing: r.changeClass === 'standard' ? [] : missingPlans(cr),
       conflictCount: weekConflicts.filter((c) => c.releaseIds.includes(r.id)).length,
       uat: uatOf(r),
       gates: needsGates(ds, r) ? { text: gateText(gateStatus(ds, r)), ok: gateStatus(ds, r).state === 'passed' } : null,
-      strategy: r.strategy ? STRATEGY[r.strategy].label : null,
+      strategy: deploymentText(r),
       milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, spare: step.spare, critical: step.critical })),
     };
   };

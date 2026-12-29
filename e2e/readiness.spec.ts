@@ -152,15 +152,23 @@ test('deployment strategy is recorded on the release and shown to the CAB', asyn
   await strategy.scrollIntoViewIfNeeded();
   await strategy.selectOption('canary');
   await expect(d.getByText('A small share of users gets the new version first.')).toBeVisible();
-  await strategy.selectOption('feature-flag');
-  await expect(d.getByText('The code goes live switched off.')).toBeVisible();
+  // A feature flag is its own optional tick, so it can go with any strategy.
+  await expect(strategy.locator('option')).toHaveText(['Not recorded', 'All at once', 'Rolling', 'Blue/green', 'Canary']);
+  const flag = d.getByLabel('It is behind a feature flag');
+  await flag.uncheck();
+  await expect(d.getByLabel('Flag name (optional)')).toHaveCount(0);
+  await flag.check();
+  await expect(d.getByText('This tool only notes that a flag is used; it does not switch it.')).toBeVisible();
+  await d.getByLabel('Flag name (optional)').fill('new-checkout');
+  await flag.scrollIntoViewIfNeeded();
+  await axe(page, 'drawer-flag');
   await save(page);
 
   await header(page, 'CAB agenda');
   await page.getByRole('button', { name: 'Next week' }).click();
   await page.getByRole('button', { name: 'Next week' }).click();
   const change = page.getByRole('row').filter({ hasText: 'Payments API 4.1 → Production' });
-  await expect(change).toContainText('Deployment: Feature flag');
+  await expect(change).toContainText('Deployment: Canary, behind a feature flag (new-checkout)');
   await expect(change).toContainText('Gates: All 3 gates passed or waived');
   await expect(change).toContainText('UAT: 1 failed, 1 of 3 journeys passed');
 });
@@ -198,4 +206,46 @@ test('post-release review: owed once a release has run, cleared when it is recor
   const reviews = page.locator('section', { has: page.getByRole('heading', { name: 'Post-release reviews' }) });
   await expect(reviews).toContainText('iOS App 4.9 → Production: held 2026-10-11. Learned: The store review took a day longer than planned.');
   await expect(reviews).toContainText('Changing: Submit two days earlier');
+});
+
+test('ephemeral environments: a release with its own temporary copy does not double-book the shared one', async ({ page }) => {
+  await open(page);
+  // Planted in the demo: Search Indexer needs Staging while QA has it booked.
+  const clash = panel(page).locator('ol > li', { hasText: 'Environment double-booking' });
+  await expect(clash).toHaveCount(1);
+  await expect(panel(page).getByRole('heading', { name: /Conflicts \(10\)/ })).toBeVisible();
+
+  // One release at a time: tick it on the release.
+  await clash.getByRole('button', { name: /Search Indexer 2\.0/ }).first().click();
+  const d = page.getByRole('dialog');
+  const own = d.getByLabel('It uses its own temporary (ephemeral) environment');
+  await own.scrollIntoViewIfNeeded();
+  await own.check();
+  await axe(page, 'drawer-ephemeral');
+  await save(page);
+  await expect(clash).toHaveCount(0);
+  await expect(panel(page).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
+  await header(page, 'Undo');
+  await expect(clash).toHaveCount(1);
+
+  // Or the whole environment: every change gets its own copy, so nothing there can clash.
+  await header(page, 'Set up');
+  const setup = page.getByRole('dialog', { name: 'Set up' });
+  await setup.getByRole('group', { name: 'What to set up' }).getByRole('button', { name: 'Environments' }).click();
+  const envs = setup.getByRole('list', { name: 'Environments' });
+  await expect(envs.getByRole('listitem')).toHaveCount(3);
+  await expect(envs.getByRole('listitem').filter({ hasText: 'Production' })).toContainText('Always shared. There is one Production.');
+  await expect(envs.getByRole('listitem').filter({ hasText: 'Production' }).getByRole('checkbox')).toHaveCount(0);
+  await axe(page, 'setup-environments');
+  const staging = envs.getByRole('listitem').filter({ hasText: 'Staging' });
+  await staging.getByRole('checkbox').check();
+  await expect(staging).toContainText('Releases here are not checked for double-booking, and bookings on it are ignored.');
+  await setup.getByRole('button', { name: 'Done' }).click();
+  await expect(clash).toHaveCount(0);
+
+  // The release says so instead of offering the tick.
+  await page.locator('.fc-daygrid-event', { hasText: 'Search Indexer 2.0' }).first().click();
+  const note = page.getByRole('dialog').getByRole('note').filter({ hasText: 'is set up as ephemeral' });
+  await expect(note).toContainText('this release gets a temporary copy of its own, so it cannot double-book the environment.');
+  await expect(page.getByRole('dialog').getByLabel('It uses its own temporary (ephemeral) environment')).toHaveCount(0);
 });

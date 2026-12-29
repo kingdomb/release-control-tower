@@ -501,7 +501,7 @@ export function generateSeed(opts: SeedOptions = {}): Dataset {
   return ds;
 }
 
-const PROD_STRATEGIES = ['blue-green', 'canary', 'feature-flag', 'rolling'] as const;
+const PROD_STRATEGIES = ['blue-green', 'canary', 'rolling', 'blue-green'] as const;
 
 /**
  * How each release is deployed, gate results for every Normal change to Production (all
@@ -512,6 +512,11 @@ function readinessFor(c: Ctx, ds: Dataset): void {
   const prod = new Set(ds.environments.filter((e) => e.kind === 'prod').map((e) => e.id));
   ds.releases.forEach((r, n) => {
     r.strategy = prod.has(r.environmentId) ? PROD_STRATEGIES[n % PROD_STRATEGIES.length]! : n % 3 === 0 ? 'all-at-once' : 'rolling';
+    // Every third production release also sits behind a feature flag.
+    if (prod.has(r.environmentId) && n % 3 === 0) r.featureFlag = true;
+    // Some teams test in a temporary Dev environment of their own. Set after every release was
+    // placed, and only where nothing was planted, so it changes no conflict.
+    if (r.environmentId === 'env-dev' && n % 4 === 0 && !r.id.startsWith('rel-p')) r.ephemeral = true;
     if (r.changeClass !== 'normal' || !prod.has(r.environmentId)) return;
     r.gates = Object.fromEntries(
       ds.gates.map((g, i) => [g.id, r.id === GATE_GAP && g.id === 'gate-security' ? { status: 'pending' as const } : { status: 'passed' as const, reference: `GATE-${2000 + n * 3 + i}` }]),

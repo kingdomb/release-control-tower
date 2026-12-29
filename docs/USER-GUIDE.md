@@ -43,6 +43,9 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 | Conflict | A problem the app found, such as two releases needing the same environment at once. |
 | Window | A period with a special rule: a blackout or freeze (no releases), or a maintenance window (the only time some releases are allowed). |
 | Booking | An environment reserved for something that is not a release, such as a week of testing. |
+| Shared environment | One environment that every team uses in turn. It holds one thing at a time. |
+| Ephemeral environment | A temporary copy of an environment made for one change and thrown away afterwards. Nobody shares it. |
+| Feature flag | An on/off switch built into the software. The code goes live switched off, and the feature is turned on later without a new deployment. |
 | Dependency | One release that cannot begin until another has finished. The app says the first release "waits for" the second. |
 | Milestone | A dated goal, such as a go-live. Certain releases must be finished by then. |
 | Spare time | How much later a release could finish before its milestone is missed. |
@@ -86,7 +89,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 | Rule | The app warns when |
 | --- | --- |
 | Time overlap | Two releases touch the same product, or the same underlying system, at overlapping times. |
-| Environment double-booking | Two things need the same environment at once: two releases, or a release and a booking. |
+| Environment double-booking | Two things need the same shared environment at once: two releases, or a release and a booking. Releases with an ephemeral environment are left out. |
 | Guardrail violation | A release falls inside a blackout or freeze. Or a Normal change to Production is not completely inside a maintenance window. (The second part only applies once you have at least one maintenance window; with none set up, it is switched off.) |
 | Dependency order | A release is scheduled before the release it waits for has finished. Also raised when releases wait on each other in a circle. |
 | Incomplete change request | A Normal or Emergency change has no rollback plan or no test plan. |
@@ -129,15 +132,24 @@ The What-if box then shows:
 - After you add it, its details open so you can fill in the rest.
 - **Delete release**, at the bottom of the release details, removes it along with its links to other releases. **Undo** brings it back.
 
-## Set up: teams, windows, bookings, systems, working time and your data
+## Set up: teams, environments, windows, bookings, systems, gates, working time and your data
 
-Select **Set up** in the header. It has six parts.
+Select **Set up** in the header. It has eight parts.
 
 ### Teams and products
 
 - Add a team, then add products to it. New release can also create both as you type.
 - **Rename** a team. **Change** a product to rename it or move it to another team. Every release, milestone and metric stays attached.
 - A product can be removed once it has no releases, and a team once it has no products.
+
+### Environments
+
+This says how each environment is used. It only records it: the app does not create environments.
+
+- **Shared** (the default): every team uses the same one in turn. The app flags two releases, or a release and a booking, that want it at once.
+- **Ephemeral:** every change gets its own temporary copy. Tick **Ephemeral** for Dev or Staging/UAT. Releases there are no longer checked for double-booking, and bookings on it are ignored.
+- **Production is always shared.** There is one Production.
+- If only some teams have temporary environments, leave the environment shared and tick **It uses its own temporary (ephemeral) environment** on those releases instead.
 
 ### Windows
 
@@ -211,6 +223,8 @@ The repository file `docs/FOLDER-STORAGE.md` has the full details, including how
 Select any strip to open its details.
 
 - **How it is deployed:** the deployment strategy. See Deployment strategy below.
+- **It is behind a feature flag:** an optional tick, with an optional flag name. See Deployment strategy below.
+- **It uses its own temporary (ephemeral) environment:** shown for Dev and Staging/UAT releases. See Shared and ephemeral environments below.
 - **Release gates:** the result and evidence for each gate. See Release gates below.
 - **Post-release review:** shown once Status is Completed. See Post-release review below.
 - **How it went:** shown once Status is Completed. When work began, whether it caused a failure in production, and when service was restored. See DORA metrics below.
@@ -397,9 +411,36 @@ How a change is put into an environment decides how risky it is and how fast it 
 | Rolling | Servers are updated a few at a time, so the service stays up while it changes. |
 | Blue/green | A second, identical environment gets the new version. Traffic is switched over, and switched back at once if it fails. |
 | Canary | A small share of users gets the new version first. It is widened only if error rates stay healthy. |
-| Feature flag | The code goes live switched off. The feature is turned on later, separately, and can be turned off without a deployment. |
 
 The strategy appears on the CAB agenda and in the readiness review. A release with no strategy recorded is marked "Check" there.
+
+### Feature flag
+
+A feature flag is an on/off switch built into the software. The code goes live switched off, the feature is turned on later, and it can be turned off again without a deployment.
+
+- Tick **It is behind a feature flag** if the change has one. You can add the flag's name.
+- It is optional. Leaving it blank raises no warning.
+- It goes with any strategy: a change can be deployed blue/green and sit behind a flag.
+- The CAB agenda and the readiness review show it next to the strategy, for example "Canary, behind a feature flag (new-checkout)".
+- The app only notes that a flag is used. It does not switch flags on or off.
+
+## Shared and ephemeral environments
+
+Test environments are used in one of two ways.
+
+| | Shared | Ephemeral |
+| --- | --- | --- |
+| What it is | One environment that every team uses in turn | A temporary copy made for one change, then thrown away |
+| Can two releases clash? | Yes | No, each has its own |
+| Do you book it? | Yes | No |
+| What the app does | Flags double-booking | Skips the double-booking check and labels the release |
+
+You can record it in two places:
+
+- **For a whole environment:** Set up, Environments, tick **Ephemeral**.
+- **For one release:** in the release details, tick **It uses its own temporary (ephemeral) environment**.
+
+Every other check still applies to these releases: time overlap on the same product, blackouts and freezes, dependency order, and the change request.
 
 ## Release gates
 
@@ -548,6 +589,10 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 ### Deployment strategy, gates, reviews and readiness
 
 - **The strategy is a label.** The app does not deploy anything, switch traffic, or turn feature flags on and off.
+- **The feature-flag tick is a note.** The app does not know whether the flag exists, or whether it is on or off.
+- **Ephemeral is a note too.** The app does not create, start or delete environments, and cannot tell whether a temporary one really exists.
+- **Production cannot be ephemeral.**
+- **Marking an environment ephemeral hides its bookings from the checks and the timeline.** They are kept, and come back if you untick it.
 - **Gates are the same for every Normal change to Production.** There are no gates for one team or one product only. Waive a gate that does not apply.
 - **The app does not run the checks behind a gate.** You record the result and where the evidence is. It does not open or verify the evidence.
 - **Removing a gate removes its results** from every release. Undo brings them back until you reload.

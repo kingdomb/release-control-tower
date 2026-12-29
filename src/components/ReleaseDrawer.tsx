@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeRelease } from '../data/edit';
-import { GATE_LABEL, GATE_STATUSES, gateStatus, gateText, needsGates, needsReview, reviewDueAt, STRATEGIES, STRATEGY } from '../data/readiness';
+import { FLAG_MEANING, GATE_LABEL, GATE_STATUSES, gateStatus, gateText, needsGates, needsReview, reviewDueAt, STRATEGIES, STRATEGY } from '../data/readiness';
 import { needsUat, newJourney, UAT_LABEL, UAT_RESULTS, uatStatus, uatSummary } from '../data/uat';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
 import { formatShort, isValidTimed, toInterval } from '../domain/time';
@@ -66,6 +66,14 @@ function applyForm(ds: Dataset, f: Form): Dataset {
   }
   if (!release.uatSignedOffOn) delete release.uatSignedOffOn;
   if (!release.strategy) delete release.strategy;
+  if (!release.featureFlag) {
+    delete release.featureFlag;
+    delete release.featureFlagName;
+  } else if (!release.featureFlagName?.trim()) delete release.featureFlagName;
+  else release.featureFlagName = release.featureFlagName.trim();
+  // A temporary environment of its own only means something outside Production, where the environment is shared.
+  const target = ds.environments.find((e) => e.id === release.environmentId);
+  if (!release.ephemeral || !target || target.kind === 'prod' || target.ephemeral) delete release.ephemeral;
   // Gate results: only for gates that still exist, and only where something was recorded.
   const known = new Set((ds.gates ?? []).map((g) => g.id));
   const gates = Object.fromEntries(
@@ -160,6 +168,7 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
     store.commit(removeRelease(store.dataset, releaseId), `Delete "${r.title}"`);
     onClose();
   };
+  const envNow = ds.environments.find((x) => x.id === r.environmentId);
   const setGate = (id: Id, value: { status: GateStatus; reference: string }) => set({ gates: { ...(r.gates ?? {}), [id]: value } });
   const gateNow = gateStatus(ds, r);
   const gatesExpected = needsGates(ds, r);
@@ -344,6 +353,43 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
                 {r.strategy ? STRATEGY[r.strategy].meaning : 'The deployment strategy decides how risky the change is and how fast it can be undone.'}
               </p>
             </div>
+            <div className="sm:col-span-2">
+              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+                <input type="checkbox" className="h-5 w-5 shrink-0" checked={!!r.featureFlag} aria-describedby="f-flag-hint" onChange={(e) => set({ featureFlag: e.target.checked || undefined })} />
+                It is behind a feature flag
+              </label>
+              <p id="f-flag-hint" className="text-xs text-ink-soft">
+                Optional. {FLAG_MEANING}
+              </p>
+              {r.featureFlag && (
+                <div className="mt-2">
+                  <label className="label" htmlFor="f-flag-name">
+                    Flag name (optional)
+                  </label>
+                  <input id="f-flag-name" className="field" value={r.featureFlagName ?? ''} onChange={(e) => set({ featureFlagName: e.target.value })} placeholder="e.g. new-checkout" />
+                </div>
+              )}
+            </div>
+            {envNow && envNow.kind !== 'prod' && (
+              <div className="sm:col-span-2">
+                {envNow.ephemeral ? (
+                  <p className="rounded border border-rule bg-console p-2 text-sm" role="note">
+                    {envNow.name} is set up as ephemeral: this release gets a temporary copy of its own, so it cannot double-book the environment.
+                  </p>
+                ) : (
+                  <>
+                    <label className="flex min-h-[44px] items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-5 w-5 shrink-0" checked={!!r.ephemeral} aria-describedby="f-ephemeral-hint" onChange={(e) => set({ ephemeral: e.target.checked || undefined })} />
+                      It uses its own temporary (ephemeral) environment
+                    </label>
+                    <p id="f-ephemeral-hint" className="text-xs text-ink-soft">
+                      Tick this when the change is tested in a copy of {envNow.name} made just for it. It then does not take up the shared {envNow.name}, so
+                      it is not checked for double-booking.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             <div>
               <label className="label" htmlFor="f-status">
                 Status
