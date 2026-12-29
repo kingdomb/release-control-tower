@@ -106,7 +106,7 @@ const tour = [
         id: 'open',
         title: 'Open the app and read the screen',
         doThis: ['Open the app. The first time, it loads a demo for a made-up online shop.', 'Read the yellow banner: it tells you this is invented data.', 'Look at the month, then at the right-hand column.'],
-        see: ['**Header:** the main actions (Import, CAB agenda, Milestones, DORA metrics, UAT, Set up, User guide).', '**Toolbar:** New release, the four views, the team filter, the milestone path.', '**Calendar:** every team’s releases. Each strip is one release.', '**Right-hand column:** every problem the app found. Nine in the demo, planted on purpose.'],
+        see: ['**Header:** the main actions (Import, CAB agenda, Milestones, DORA metrics, UAT, Readiness, Set up, User guide).', '**Toolbar:** New release, the four views, the team filter, the milestone path.', '**Calendar:** every team’s releases. Each strip is one release.', '**Right-hand column:** every problem the app found. Ten in the demo, planted on purpose.'],
         why: 'A release manager’s first job is visibility: one place where every team’s changes can be seen together. Without it, teams collide without knowing.',
         say: 'I give every team one integrated release calendar, so collisions are seen before they happen rather than during the deployment.',
         run: async () => {
@@ -161,13 +161,13 @@ const tour = [
   },
   {
     part: 'Part 2. Finding and fixing problems',
-    intro: 'The app checks six things. It never blocks you: it flags the problem and suggests a way out.',
+    intro: 'The app checks eight things. It never blocks you: it flags the problem and suggests a way out.',
     steps: [
       {
         id: 'conflicts',
         title: 'Read a conflict',
         doThis: ['Look at the top entry in the right-hand column.', 'Read its label (which check), its severity, and the sentence explaining it.', 'Select **Show on calendar** to jump to the releases involved.'],
-        see: ['**Guardrail violation, Critical:** a release falls inside a freeze.', 'Under **Suggested**, up to three **Move to…** buttons: slots that clear every time-based check.', 'The six checks are: time overlap, environment double-booking, guardrail, dependency order, incomplete change request, UAT not signed off.'],
+        see: ['**Guardrail violation, Critical:** a release falls inside a freeze.', 'Under **Suggested**, up to three **Move to…** buttons: slots that clear every time-based check.', 'The eight checks are: time overlap, environment double-booking, guardrail, dependency order, incomplete change request, UAT not signed off, release gate not passed, post-release review due.'],
         why: 'Blackouts and freezes exist to protect the business at risky moments, such as a financial close or an app-store review. A release inside one is the most serious thing the calendar can show.',
         say: 'Guardrails like freezes and blackouts are on the calendar itself, so a risky date is flagged the moment someone picks it.',
         run: async () => {
@@ -262,6 +262,26 @@ const tour = [
           await click(uat.getByRole('button', { name: 'Add a journey' }));
           await fill(uat.getByLabel('Journey 2', { exact: true }), 'Spend points at checkout');
           await uat.scrollIntoViewIfNeeded();
+          await pause(600);
+        },
+      },
+      {
+        id: 'gates',
+        title: 'Choose how it is deployed, and pass the gates',
+        doThis: ['Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.', 'Scroll to **Release gates**.', 'For each gate choose the result, and type where the evidence is.'],
+        see: ['Five strategies: all at once, rolling, blue/green, canary, feature flag.', 'Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.', 'A gate that is not passed or waived shows as a warning. It never stops the release.'],
+        why: 'Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.',
+        say: 'I reduce risk at the deployment level with feature flags, blue/green and canary releases, and I make accessibility, privacy and security scans required evidence before any go/no-go.',
+        run: async () => {
+          const d = page.getByRole('dialog');
+          await d.getByLabel('How it is deployed').scrollIntoViewIfNeeded();
+          await pick(d.getByLabel('How it is deployed'), 'blue-green');
+          const gates = d.getByRole('group', { name: 'Release gates' });
+          await gates.scrollIntoViewIfNeeded();
+          await pick(gates.getByLabel('Accessibility: result'), 'passed');
+          await fill(gates.getByLabel('Accessibility: evidence'), 'A11Y-REPORT-118');
+          await pick(gates.getByLabel('Data privacy: result'), 'passed');
+          await gates.scrollIntoViewIfNeeded();
           await pause(600);
         },
       },
@@ -390,8 +410,8 @@ const tour = [
     ],
   },
   {
-    part: 'Part 6. Before the release: UAT and the CAB',
-    intro: 'Two things happen before a change goes to production: users test it, and the Change Advisory Board reviews it.',
+    part: 'Part 6. Before the release: UAT, readiness and the CAB',
+    intro: 'Three things happen before a change goes to production: users test it, the people responsible decide whether it is ready, and the Change Advisory Board reviews it.',
     steps: [
       {
         id: 'uat',
@@ -412,10 +432,28 @@ const tour = [
         },
       },
       {
+        id: 'readiness',
+        title: 'Hold the readiness review',
+        doThis: ['Select **Readiness** in the header.', 'Choose what you are reviewing: every release, one week, or one milestone.', 'Read each release: six lines, each Ready, Check or Not ready.', 'Tick what is true under **Asked in the room**, choose Go, No-go or Delay, and select **Record decision**.'],
+        see: ['Three totals: Ready, Check, Not ready.', 'For each release: schedule, change request, UAT, gates, deployment, milestone.', '**What stands in the way:** every “Not ready” line in the batch.', '**Decisions on record:** each decision with its date, who took it and why.'],
+        why: 'A go-live decision should be taken with every fact on one page, by named people, and written down. If the standards are not met, the right decision is to delay, and the record shows it was a decision and not an accident.',
+        say: 'A week before go-live I convene a readiness review: one page showing every release against schedule, paperwork, UAT, gates and the critical path. We record go, no-go or delay, and we delay if the standards are not met.',
+        run: async () => {
+          await click(header('Readiness'));
+          await page.getByRole('heading', { level: 1, name: 'Readiness review' }).waitFor();
+          const options = await page.getByLabel('Reviewing').locator('option').allInnerTexts();
+          await pick(page.getByLabel('Reviewing'), { label: options.find((t) => t.startsWith('For milestone: Checkout relaunch')) });
+          await pause(900);
+        },
+        after: async () => {
+          await click(page.getByRole('button', { name: 'Back to calendar' }));
+        },
+      },
+      {
         id: 'cab',
         title: 'Print the CAB agenda',
         doThis: ['Select **CAB agenda** in the header.', 'Use the arrows to choose the week.', 'Select **Print agenda**.'],
-        see: ['The four roles that must attend: Change Manager, Operations, Development, Business / Product.', 'Normal changes to approve, Emergency changes to review, Standard changes for information.', 'For each change: risk, whether its request is complete, its UAT status, and any milestone it is critical to.', 'Milestones, conflicts to resolve, and open risks.'],
+        see: ['The four roles that must attend: Change Manager, Operations, Development, Business / Product.', 'Normal changes to approve, Emergency changes to review, Standard changes for information.', 'For each change: risk, how it is deployed, whether its request is complete, its UAT and gates, and any milestone it is critical to.', 'Milestones, conflicts to resolve, and open risks.'],
         why: 'A Change Advisory Board does not need to be a heavy committee. Four roles and a one-page agenda built from the calendar is enough to make good decisions quickly.',
         say: 'I start with a minimum viable CAB: a change manager plus operations, development and product, working from an agenda generated straight from the calendar.',
         run: async () => {
@@ -433,7 +471,7 @@ const tour = [
   },
   {
     part: 'Part 7. After the release: measuring it',
-    intro: 'Once a release has run, you record how it went. Those records become the four DORA metrics.',
+    intro: 'Once a release has run, you record how it went and hold a review. Those records become the four DORA metrics.',
     steps: [
       {
         id: 'outcome',
@@ -453,6 +491,24 @@ const tour = [
           await click(d.getByLabel(/It caused a failure in production/));
           await fill(d.getByLabel('Service restored'), '2026-10-17T13:30');
           await d.getByRole('group', { name: 'How it went' }).scrollIntoViewIfNeeded();
+          await pause(700);
+        },
+      },
+      {
+        id: 'review',
+        title: 'Hold the post-release review',
+        doThis: ['Still in the release details, scroll to **Post-release review**. It appears once the release is Completed.', 'Fill in when the review was held.', 'Write what was learned, and what will change, including any improvement to the rollback plan.', 'Preview and save.'],
+        see: ['When the review is due: 48 hours after the release finished.', 'A note saying it is not held yet, or overdue.', 'Until it is recorded, the release shows **Post-release review due** in the conflict column.'],
+        why: 'The review is where a failure becomes an improvement. Holding it within two days, without blame, and writing down what will change is what stops the same incident happening twice.',
+        say: 'Within 48 hours of every production release I run a blameless post-mortem, record the lessons, and update the rollback plan for the next cycle.',
+        run: async () => {
+          const d = page.getByRole('dialog');
+          const review = d.getByRole('group', { name: 'Post-release review' });
+          await review.scrollIntoViewIfNeeded();
+          await fill(review.getByLabel('Review held on'), '2026-10-18');
+          await fill(review.getByLabel('What we learned'), 'The health check passed before the cache had warmed.');
+          await fill(review.getByLabel('What we will change'), 'Add a cache warm-up step; the rollback plan now names the previous image tag.');
+          await review.scrollIntoViewIfNeeded();
           await pause(700);
         },
         after: async () => {
@@ -558,7 +614,7 @@ md.push('# Walkthrough: using Release Control Tower from top to bottom');
 md.push('');
 md.push('This is a guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job.');
 md.push('');
-md.push('- **Time:** about 30 minutes if you follow along in the app.');
+md.push('- **Time:** about 40 minutes if you follow along in the app.');
 md.push('- **You need:** the app open on its demo data. The pictures were taken on the demo with the date fixed at 7 October 2026, so your dates will differ but the screens will match.');
 md.push(`- **Prefer to watch?** [walkthrough/walkthrough.mp4](walkthrough/walkthrough.mp4) is the same tour as a ${VIDEO ? 'captioned screen recording' : 'video'} with no sound.`);
 md.push('- **Reference:** the [User guide](USER-GUIDE.md) has every detail and a full list of what the tool cannot do.');

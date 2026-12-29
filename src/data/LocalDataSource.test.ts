@@ -45,6 +45,16 @@ describe('stored data migration', () => {
     expect(out.dataset.uatJourneys).toEqual([]);
   });
 
+  it('gives a version 5 schedule empty gates and no readiness decisions', () => {
+    const { gates, readinessReviews, ...dataset } = emptyDataset();
+    void gates;
+    void readinessReviews;
+    const out = migrate({ version: 5, dataset, isDemo: false })!;
+    expect(out.version).toBe(SCHEMA_VERSION);
+    expect(out.dataset.gates).toEqual([]);
+    expect(out.dataset.readinessReviews).toEqual([]);
+  });
+
   it('drops version 1 demo data so the current demo is generated', () => {
     expect(migrate(v1(true))).toBeNull();
   });

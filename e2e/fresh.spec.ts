@@ -64,6 +64,10 @@ test('from an empty start: set up, schedule, record outcomes, and see them track
   await drawer.getByLabel('Work began (first commit)').fill('2026-10-04T11:00');
   await drawer.getByLabel(/It caused a failure in production/).check();
   await drawer.getByLabel('Service restored').fill('2026-10-06T13:00');
+  // It has run, so a post-release review is owed. It was held the same afternoon.
+  await expect(drawer.getByRole('group', { name: 'Post-release review' }).getByRole('note')).toContainText('Not held yet.');
+  await drawer.getByLabel('Review held on').fill('2026-10-06');
+  await drawer.getByLabel('What we learned').fill('The health check passed before the cache had warmed.');
   await drawer.getByLabel(/Rollback plan/).fill('Redeploy 2.3.');
   await drawer.getByLabel(/Test plan/).fill('Smoke tests.');
   await axe(page, 'drawer-outcome');
@@ -160,7 +164,7 @@ test('the backup file holds everything and restores it', async ({ page }) => {
   await page.getByRole('button', { name: 'Import a schedule' }).click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: file.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Conflict panel' }).getByRole('heading', { name: /Conflicts \(9\)/ })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Conflict panel' }).getByRole('heading', { name: /Conflicts \(10\)/ })).toBeVisible();
   await header(page, 'DORA metrics');
   await expect(page.getByRole('img', { name: 'Deployment outcomes in the baseline period' })).toBeVisible();
 });

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { removeRelease } from '../data/edit';
+import { GATE_LABEL, GATE_STATUSES, gateStatus, gateText, needsGates, needsReview, reviewDueAt, STRATEGIES, STRATEGY } from '../data/readiness';
 import { needsUat, newJourney, UAT_LABEL, UAT_RESULTS, uatStatus, uatSummary } from '../data/uat';
 import { fromLocalInput, toLocalInput } from '../domain/localInput';
 import { formatShort, isValidTimed, toInterval } from '../domain/time';
-import type { ChangeClass, ChangeRequest, Dataset, Id, Release, ReleaseStatus, UatJourney, UatResult } from '../domain/types';
+import type { ChangeClass, ChangeRequest, Dataset, DeployStrategy, GateStatus, Id, Release, ReleaseStatus, UatJourney, UatResult } from '../domain/types';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, span, usableFloat } from '../engine/milestones';
 import type { Store } from '../state/useStore';
@@ -64,6 +65,25 @@ function applyForm(ds: Dataset, f: Form): Dataset {
     delete release.uatSignedOffOn;
   }
   if (!release.uatSignedOffOn) delete release.uatSignedOffOn;
+  if (!release.strategy) delete release.strategy;
+  // Gate results: only for gates that still exist, and only where something was recorded.
+  const known = new Set((ds.gates ?? []).map((g) => g.id));
+  const gates = Object.fromEntries(
+    Object.entries(release.gates ?? {})
+      .filter(([id, g]) => known.has(id) && (g.status !== 'pending' || g.reference?.trim()))
+      .map(([id, g]) => [id, g.reference?.trim() ? { status: g.status, reference: g.reference.trim() } : { status: g.status }]),
+  );
+  if (Object.keys(gates).length) release.gates = gates;
+  else delete release.gates;
+  // A review belongs to a release that has run.
+  if (release.status !== 'completed' || !release.reviewedOn) {
+    delete release.reviewedOn;
+    delete release.reviewLessons;
+    delete release.reviewActions;
+  } else {
+    if (!release.reviewLessons?.trim()) delete release.reviewLessons;
+    if (!release.reviewActions?.trim()) delete release.reviewActions;
+  }
   if (!release.uatNotNeeded) delete release.uatNotNeeded;
   // A journey with no name is a row that was added and left empty.
   const uat = f.uat.filter((j) => j.name.trim()).map((j) => {
@@ -140,6 +160,11 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
     store.commit(removeRelease(store.dataset, releaseId), `Delete "${r.title}"`);
     onClose();
   };
+  const setGate = (id: Id, value: { status: GateStatus; reference: string }) => set({ gates: { ...(r.gates ?? {}), [id]: value } });
+  const gateNow = gateStatus(ds, r);
+  const gatesExpected = needsGates(ds, r);
+  const reviewExpected = needsReview(ds, r);
+  const reviewOverdue = reviewExpected && !r.reviewedOn && Date.now() > reviewDueAt(r, tz);
   const setUat = (id: Id, patch: Partial<UatJourney>) => setForm({ ...form, uat: form.uat.map((j) => (j.id === id ? { ...j, ...patch } : j)) });
   // How UAT stands with what is typed in the form right now.
   const uatNow = uatStatus({ ...ds, uatJourneys: form.uat.filter((j) => j.name.trim()) }, r);
@@ -297,6 +322,28 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
                 ))}
               </select>
             </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="f-strategy">
+                How it is deployed
+              </label>
+              <select
+                id="f-strategy"
+                className="field"
+                value={r.strategy ?? ''}
+                aria-describedby="f-strategy-hint"
+                onChange={(e) => set({ strategy: (e.target.value || undefined) as DeployStrategy | undefined })}
+              >
+                <option value="">Not recorded</option>
+                {STRATEGIES.map((x) => (
+                  <option key={x} value={x}>
+                    {STRATEGY[x].label}
+                  </option>
+                ))}
+              </select>
+              <p id="f-strategy-hint" className="mt-0.5 text-xs text-ink-soft">
+                {r.strategy ? STRATEGY[r.strategy].meaning : 'The deployment strategy decides how risky the change is and how fast it can be undone.'}
+              </p>
+            </div>
             <div>
               <label className="label" htmlFor="f-status">
                 Status
@@ -361,6 +408,91 @@ export function ReleaseDrawer({ store, releaseId, onClose, onShowMilestone }: Pr
               </>
             )}
           </fieldset>
+
+          {r.status === 'completed' && (
+            <fieldset className="space-y-3 text-sm">
+              <legend className="mb-2 font-cond text-lg font-semibold">Post-release review</legend>
+              <p className="text-xs text-ink-soft">
+                A short, blameless look back while it is fresh: what happened, what was learned, what will change.{' '}
+                {reviewExpected
+                  ? `It is due within 48 hours of the release finishing, by ${formatShort(reviewDueAt(r, tz), tz)}.`
+                  : 'It is expected for Normal and Emergency changes to Production; you can still record one here.'}
+              </p>
+              {reviewExpected && !r.reviewedOn && (
+                <p className={`rounded border p-2 ${reviewOverdue ? 'border-alert/50 bg-alert-tint' : 'border-amber/50 bg-amber-tint'}`} role="note">
+                  <strong>{reviewOverdue ? 'Overdue.' : 'Not held yet.'}</strong> Fill in the date once the review has been held.
+                </p>
+              )}
+              <div>
+                <label className="label" htmlFor="f-review-on">
+                  Review held on
+                </label>
+                <input id="f-review-on" type="date" className="field" value={r.reviewedOn ?? ''} onChange={(e) => set({ reviewedOn: e.target.value || undefined })} />
+              </div>
+              <div>
+                <label className="label" htmlFor="f-review-lessons">
+                  What we learned
+                </label>
+                <textarea id="f-review-lessons" rows={2} className="field py-2" value={r.reviewLessons ?? ''} onChange={(e) => set({ reviewLessons: e.target.value })} />
+              </div>
+              <div>
+                <label className="label" htmlFor="f-review-actions">
+                  What we will change
+                </label>
+                <textarea
+                  id="f-review-actions"
+                  rows={2}
+                  className="field py-2"
+                  value={r.reviewActions ?? ''}
+                  aria-describedby="f-review-actions-hint"
+                  onChange={(e) => set({ reviewActions: e.target.value })}
+                />
+                <p id="f-review-actions-hint" className="mt-0.5 text-xs text-ink-soft">
+                  Include any improvement to the rollback plan for next time.
+                </p>
+              </div>
+            </fieldset>
+          )}
+
+          {(ds.gates ?? []).length > 0 && (
+            <fieldset className="space-y-3 text-sm">
+              <legend className="mb-2 font-cond text-lg font-semibold">Release gates</legend>
+              <p className="text-xs text-ink-soft">
+                {gatesExpected
+                  ? 'Every gate is expected to be passed or waived before a Normal change goes to Production. An open gate is a warning; it never stops the release.'
+                  : 'Gates are expected only for Normal changes to Production that have not yet run. You can still record them here.'}{' '}
+                <strong>{gateText(gateNow)}.</strong>
+              </p>
+              <ul className="space-y-2" aria-label="Release gates">
+                {gateNow.items.map(({ gate, status, reference }) => (
+                  <li key={gate.id} className="grid gap-2 rounded border border-rule p-2 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <strong>{gate.name}</strong>
+                      {gate.description && <span className="block text-xs text-ink-soft">{gate.description}</span>}
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`g-status-${gate.id}`}>
+                        {gate.name}: result
+                      </label>
+                      <select id={`g-status-${gate.id}`} className="field" value={status} onChange={(e) => setGate(gate.id, { status: e.target.value as GateStatus, reference })}>
+                        {GATE_STATUSES.map((x) => (
+                          <option key={x} value={x}>
+                            {GATE_LABEL[x]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`g-ref-${gate.id}`}>
+                        {gate.name}: evidence
+                      </label>
+                      <input id={`g-ref-${gate.id}`} className="field" value={reference} onChange={(e) => setGate(gate.id, { status, reference: e.target.value })} placeholder="Report, ticket or scan run" />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
 
           <fieldset className="space-y-3 text-sm">
             <legend className="mb-2 font-cond text-lg font-semibold">User acceptance testing (UAT)</legend>

@@ -25,7 +25,7 @@ const filesIn = (root: ReturnType<typeof memoryDir>, sub: string) => root.dirs.g
 describe('folder layout', () => {
   it('splits the data into sub-folders, with a manifest, a read-me and a dated backup', async () => {
     const root = await saved();
-    expect([...root.dirs.keys()].sort()).toEqual(['backups', 'dora', 'guardrails', 'milestones', 'schedule', 'setup', 'uat']);
+    expect([...root.dirs.keys()].sort()).toEqual(['backups', 'dora', 'guardrails', 'milestones', 'readiness', 'schedule', 'setup', 'uat']);
     expect([...root.files.keys()].sort()).toEqual([README, MANIFEST].sort());
     expect([...root.dirs.get('schedule')!.files.keys()].sort()).toEqual(['change-requests.json', 'dependencies.json', 'releases.json']);
     expect([...root.dirs.get('guardrails')!.files.keys()].sort()).toEqual(['bookings.json', 'windows.json']);

@@ -66,7 +66,9 @@ export const at = (local: string) => new Date(`${local}:00.000Z`).toISOString();
 export async function remainingTimedConflicts(ds: Dataset, releaseId: string, startAt: string, endAt: string, opts: EvalOptions) {
   const { evaluate } = await import('../evaluate');
   const moved: Dataset = { ...ds, releases: ds.releases.map((r) => (r.id === releaseId ? { ...r, startAt, endAt } : r)) };
-  return evaluate(moved, { ...opts, withSuggestions: false }).filter((c) => c.rule !== 'completeness' && c.releaseIds.includes(releaseId));
+  // Only the checks that depend on when the release is scheduled; paperwork, UAT, gates and reviews do not.
+  const untimed = ['completeness', 'uat-signoff', 'release-gates', 'post-release-review'];
+  return evaluate(moved, { ...opts, withSuggestions: false }).filter((c) => !untimed.includes(c.rule) && c.releaseIds.includes(releaseId));
 }
 
 /** Recursively freeze so any mutation by the engine throws in strict mode. */

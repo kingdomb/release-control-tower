@@ -51,7 +51,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 
 ## The screen
 
-- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, UAT, Set up, User guide. On smaller screens these are inside the menu button.
+- **Header.** Undo, Import, Export .ics, CAB agenda, Milestones, DORA metrics, UAT, Readiness, Set up, User guide. On smaller screens these are inside the menu button.
 - **Toolbar.** Add a release, choose a view, filter to one team, and choose a milestone to show its path.
 - **Calendar.** The main area. Each release is a strip.
 - **Conflict panel.** The right-hand column. On a small screen, select the conflict count to open it.
@@ -81,7 +81,7 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 
 **Regular calendar** filters every view to one team (and, if you like, one product). It is the same data, so the two never disagree. Select it again to go back to all teams.
 
-## The six checks
+## The eight checks
 
 | Rule | The app warns when |
 | --- | --- |
@@ -90,7 +90,9 @@ If you already have a schedule in a spreadsheet, use **Import** instead of step 
 | Guardrail violation | A release falls inside a blackout or freeze. Or a Normal change to Production is not completely inside a maintenance window. (The second part only applies once you have at least one maintenance window; with none set up, it is switched off.) |
 | Dependency order | A release is scheduled before the release it waits for has finished. Also raised when releases wait on each other in a circle. |
 | Incomplete change request | A Normal or Emergency change has no rollback plan or no test plan. |
-| UAT not signed off | A Normal change to Production has no user acceptance testing signed off. This one is a warning at the lowest severity. See User acceptance testing below. |
+| UAT not signed off | A Normal change to Production has no user acceptance testing signed off. A warning at the lowest severity. See User acceptance testing below. |
+| Release gate not passed | A Normal change to Production has a gate (such as a security scan) that is not passed or waived. A warning. See Release gates below. |
+| Post-release review due | A Normal or Emergency change to Production has run and no review of it is recorded. A warning. See Post-release review below. |
 
 Times that only touch do not clash. A release that finishes at 14:00 does not overlap one that begins at 14:00.
 
@@ -158,6 +160,14 @@ Systems are the things releases change: a database, a service, a cluster.
 - Two releases that touch the same system at the same time are flagged, even if they are different products.
 - When you try out a move, the ripple effect includes releases to systems that depend on the one you moved.
 
+### Gates
+
+A gate is something every Normal change to Production must pass before it goes: a check with evidence, such as an accessibility check, a privacy review or a security scan.
+
+- A new schedule has no gates, so nothing is asked for.
+- **Add these three** adds the common ones: Accessibility, Data privacy and Security scan.
+- Add your own with a name and a line saying what passing means. **Change** or **Remove** any gate. Removing a gate removes the results recorded against it.
+
 ### Working time
 
 By default, spare time counts every hour, day and night. Here you can count working hours only.
@@ -200,6 +210,9 @@ The repository file `docs/FOLDER-STORAGE.md` has the full details, including how
 
 Select any strip to open its details.
 
+- **How it is deployed:** the deployment strategy. See Deployment strategy below.
+- **Release gates:** the result and evidence for each gate. See Release gates below.
+- **Post-release review:** shown once Status is Completed. See Post-release review below.
 - **How it went:** shown once Status is Completed. When work began, whether it caused a failure in production, and when service was restored. See DORA metrics below.
 - **Schedule:** title, product, environment, times, change class, status, and the milestone it must be finished for.
 - **Change request:** five fields. A Normal or Emergency change needs a rollback plan and a test plan.
@@ -374,6 +387,72 @@ How a row is matched: by its Journey ID if it has one; otherwise by the journey'
 - **Export summary to Excel:** three sheets. Summary has one row per release with its status and counts. Journeys lists every journey and result. To chase lists what is still owed, by tester. Attach it to the official record.
 - **Save as PDF:** the round as a printable report.
 
+## Deployment strategy
+
+How a change is put into an environment decides how risky it is and how fast it can be undone. In the release details, under **Schedule**, choose **How it is deployed**.
+
+| Strategy | What it means |
+| --- | --- |
+| All at once | Everything is replaced in one go. Simple, but a failure hits everyone and rollback means deploying again. |
+| Rolling | Servers are updated a few at a time, so the service stays up while it changes. |
+| Blue/green | A second, identical environment gets the new version. Traffic is switched over, and switched back at once if it fails. |
+| Canary | A small share of users gets the new version first. It is widened only if error rates stay healthy. |
+| Feature flag | The code goes live switched off. The feature is turned on later, separately, and can be turned off without a deployment. |
+
+The strategy appears on the CAB agenda and in the readiness review. A release with no strategy recorded is marked "Check" there.
+
+## Release gates
+
+Gates are set up once (Set up, Gates) and then recorded on each release.
+
+1. Open the release and find **Release gates**.
+2. For each gate choose a result: Not yet, Passed, Failed or Waived.
+3. Type where the evidence is: a report, a ticket, a scan run.
+
+Gates are expected of **Normal changes to Production that have not yet run**. While any gate is Not yet or Failed, the release shows **Release gate not passed**. It is a warning: low severity, medium if a gate failed, and it never stops the release. Passed and Waived both count as dealt with.
+
+## The readiness review
+
+A readiness review is the meeting, usually about a week before a go-live, where the people responsible look at the facts and decide: go, no-go, or delay. Select **Readiness** in the header.
+
+### What the page shows
+
+Choose what you are reviewing at the top: every release still to go to Production, the releases going out in one week, or the releases for one milestone.
+
+Each release gets six lines, each marked **Ready** (green tick), **Check** (amber) or **Not ready** (red cross):
+
+| Line | Ready | Check | Not ready |
+| --- | --- | --- | --- |
+| Schedule | No conflicts | Only lesser conflicts | A critical or high conflict |
+| Change request | Complete | | No rollback plan or no test plan |
+| UAT | Signed off, or not needed | Still to run, or passed but not signed off | Failed, or nothing recorded |
+| Gates | All passed or waived | One not yet passed | One failed |
+| Deployment | Strategy recorded | Not recorded | |
+| Milestone | Has room, or not tied to one | On the critical path of a tight milestone | The milestone is late |
+
+The release as a whole takes the worst of its six. **What stands in the way** lists every "Not ready" line in the batch.
+
+### Taking the decision
+
+1. Under **Asked in the room**, tick each statement that is true. These are things the calendar cannot know: support briefed, monitoring in place, rollback proven, communications ready.
+2. Choose **Go**, **No-go** or **Delay**.
+3. Fill in **Decided by** and the reason.
+4. Select **Record decision**.
+
+The app does not decide for you and does not stop a Go. If you record a Go while something is "Not ready" or a statement is unticked, it tells you what you are overriding and asks you to say why.
+
+**Decisions on record** keeps every decision with its date, who took it, the reason, and how the releases stood at that moment. **Save as PDF** gives you the page to file or send.
+
+## Post-release review
+
+After a Normal or Emergency change to Production has run, hold a short, blameless look back within 48 hours, while it is fresh.
+
+1. Open the release. Once its **Status** is Completed, **Post-release review** appears.
+2. Fill in **Review held on**, **What we learned**, and **What we will change** (including any improvement to the rollback plan).
+3. Preview and save.
+
+Until a review is recorded, the release shows **Post-release review due**, with the time it was due by. The release details also say when it is overdue. The CAB agenda lists the week's reviews with what was learned, or says which are not held yet.
+
 ## Bringing in your own schedule
 
 1. Select **Import**, then **Download CSV template**.
@@ -465,6 +544,19 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **An imported date must look like 2026-03-10.** Other date styles are left out of that row rather than guessed.
 - **A journey belongs to one release.** To check the same journey for two releases, add it to both (the copy list does this).
 - **UAT results do not affect spare time, milestones or the DORA metrics.**
+
+### Deployment strategy, gates, reviews and readiness
+
+- **The strategy is a label.** The app does not deploy anything, switch traffic, or turn feature flags on and off.
+- **Gates are the same for every Normal change to Production.** There are no gates for one team or one product only. Waive a gate that does not apply.
+- **The app does not run the checks behind a gate.** You record the result and where the evidence is. It does not open or verify the evidence.
+- **Removing a gate removes its results** from every release. Undo brings them back until you reload.
+- **The review warning does not wait 48 hours.** It appears as soon as the release is marked Completed, and says when the review is due. Only the release details say "Overdue".
+- **Standard changes are not asked for a review, gates or UAT.**
+- **The four "asked in the room" statements are fixed.** You cannot add your own yet.
+- **The six readiness lines and what makes each green, amber or red are fixed.**
+- **A recorded decision is a snapshot.** It keeps how the releases stood at that moment and is not updated afterwards. Recording a decision changes nothing on the calendar.
+- **A decision records a name you type.** The app does not check who typed it.
 
 ### Reports
 

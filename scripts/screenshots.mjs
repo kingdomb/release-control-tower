@@ -76,6 +76,14 @@ await p.getByLabel('Round', { exact: true }).selectOption({ index: 3 });
 await p.screenshot({ path: `${OUT}/uat.png` });
 await p.close();
 
+p = await page(1280, 1300);
+await p.getByRole('navigation', { name: 'Data actions' }).getByRole('button', { name: 'Readiness', exact: true }).click();
+await p.getByRole('heading', { level: 1, name: 'Readiness review' }).waitFor();
+const reviewing = await p.getByLabel('Reviewing').locator('option').allInnerTexts();
+await p.getByLabel('Reviewing').selectOption({ label: reviewing.find((t) => t.startsWith('For milestone: Checkout relaunch')) });
+await p.screenshot({ path: `${OUT}/readiness.png` });
+await p.close();
+
 p = await page(390, 844);
 await p.screenshot({ path: `${OUT}/phone.png` });
 await p.close();

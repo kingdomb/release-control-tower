@@ -1,5 +1,6 @@
 import { DAY, overlaps, toInterval, type Interval } from '../domain/time';
 import type { ChangeClass, Conflict, Dataset, Release } from '../domain/types';
+import { gateStatus, gateText, needsGates, needsReview, reviewHeld, STRATEGY } from '../data/readiness';
 import { needsUat, uatStatus, uatSummary } from '../data/uat';
 import { missingPlans } from '../engine/completeness';
 import { milestonePlans, plansByRelease, type MilestonePlan } from '../engine/milestones';
@@ -19,12 +20,16 @@ export interface AgendaChange {
   milestones: { name: string; floatMs: number; spare: string; critical: boolean }[];
   /** Where its user acceptance testing stands; null when UAT does not apply and nothing is recorded. */
   uat: { text: string; ok: boolean } | null;
+  /** Release gates, when they apply to this change. */
+  gates: { text: string; ok: boolean } | null;
+  /** How it will be deployed, when recorded. */
+  strategy: string | null;
 }
 
 export interface OpenRisk {
   releaseId: string;
   title: string;
-  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict' | 'milestone' | 'uat';
+  kind: 'incomplete-rfc' | 'emergency-review' | 'stated-risk' | 'unresolved-conflict' | 'milestone' | 'uat' | 'gates' | 'review';
   text: string;
 }
 
@@ -36,6 +41,8 @@ export interface CabAgenda {
   risks: OpenRisk[];
   /** Milestones due this week or with a release in it. */
   milestones: MilestonePlan[];
+  /** Reviews of releases that ran this week: held (with what was learned) or still owed. */
+  reviews: { release: Release; held: boolean; lessons: string; actions: string }[];
 }
 
 /** Everything the CAB needs for the week starting at `weekStart` (local midnight). */
@@ -69,6 +76,8 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
       missing: r.changeClass === 'standard' ? [] : missingPlans(cr),
       conflictCount: weekConflicts.filter((c) => c.releaseIds.includes(r.id)).length,
       uat: uatOf(r),
+      gates: needsGates(ds, r) ? { text: gateText(gateStatus(ds, r)), ok: gateStatus(ds, r).state === 'passed' } : null,
+      strategy: r.strategy ? STRATEGY[r.strategy].label : null,
       milestones: (byRelease.get(r.id) ?? []).map(({ plan, step }) => ({ name: plan.milestone.name, floatMs: step.floatMs, spare: step.spare, critical: step.critical })),
     };
   };
@@ -82,6 +91,8 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
     if (r.changeClass === 'emergency') {
       risks.push({ releaseId: r.id, title: r.title, kind: 'emergency-review', text: 'Emergency change: confirm ECAB approval and post-implementation review.' });
     }
+    if (c.gates && !c.gates.ok) risks.push({ releaseId: r.id, title: r.title, kind: 'gates', text: `Release gates: ${c.gates.text}.` });
+    if (needsReview(ds, r) && !reviewHeld(r)) risks.push({ releaseId: r.id, title: r.title, kind: 'review', text: 'It has run and no post-release review is recorded.' });
     if (needsUat(ds, r) && c.uat && !c.uat.ok) risks.push({ releaseId: r.id, title: r.title, kind: 'uat', text: `UAT: ${c.uat.text}.` });
     if (/^(medium|high)/i.test(c.impactRisk)) risks.push({ releaseId: r.id, title: r.title, kind: 'stated-risk', text: c.impactRisk });
   }
@@ -98,5 +109,7 @@ export function buildCabAgenda(ds: Dataset, conflicts: Conflict[], weekStart: nu
     }
   }
 
-  return { week, changes, conflicts: weekConflicts, risks, milestones };
+  const reviews = inWeek.filter((r) => needsReview(ds, r)).map((r) => ({ release: r, held: reviewHeld(r), lessons: r.reviewLessons ?? '', actions: r.reviewActions ?? '' }));
+
+  return { week, changes, conflicts: weekConflicts, risks, milestones, reviews };
 }

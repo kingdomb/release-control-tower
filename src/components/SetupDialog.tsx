@@ -5,6 +5,7 @@ import { downloadText } from '../export/download';
 import type { Storage } from '../state/storageContext';
 import { Modal } from './Modal';
 import { BookingsTab } from './setup/BookingsTab';
+import { GatesTab } from './setup/GatesTab';
 import { SystemsTab } from './setup/SystemsTab';
 import { TeamsTab } from './setup/TeamsTab';
 import { WindowsTab } from './setup/WindowsTab';
@@ -22,12 +23,13 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = 'teams' | 'windows' | 'bookings' | 'systems' | 'working' | 'data';
+type Tab = 'teams' | 'windows' | 'bookings' | 'systems' | 'gates' | 'working' | 'data';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'teams', label: 'Teams and products' },
   { id: 'windows', label: 'Windows' },
   { id: 'bookings', label: 'Bookings' },
   { id: 'systems', label: 'Systems' },
+  { id: 'gates', label: 'Gates' },
   { id: 'working', label: 'Working time' },
   { id: 'data', label: 'Your data' },
 ];
@@ -58,6 +60,7 @@ export function SetupDialog({ ds, timeZone, isDemo, storage, onCommit, onLoadDem
         {tab === 'windows' && <WindowsTab ds={ds} timeZone={timeZone} onCommit={onCommit} />}
         {tab === 'bookings' && <BookingsTab ds={ds} timeZone={timeZone} onCommit={onCommit} />}
         {tab === 'systems' && <SystemsTab ds={ds} onCommit={onCommit} />}
+        {tab === 'gates' && <GatesTab ds={ds} onCommit={onCommit} />}
         {tab === 'working' && <WorkingTimeTab key={JSON.stringify(ds.settings)} ds={ds} timeZone={timeZone} onCommit={onCommit} />}
         {tab === 'data' && <Data ds={ds} isDemo={isDemo} storage={storage} onLoadDemo={onLoadDemo} onClearAll={onClearAll} />}
       </div>

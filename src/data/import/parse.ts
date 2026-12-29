@@ -141,13 +141,24 @@ export function validateDataset(input: Partial<Dataset>): ParsedFile {
     if (!ok) errors.push(`uatJourneys[${i}] ("${j?.id ?? '?'}") needs an id, a name, a release in the file, and a result of pass, fail, blocked or not-run.`);
     return ok;
   });
+  const gates = ds.gates.filter((g, i) => {
+    const ok = !!g && typeof g === 'object' && !!g.id && !!g.name;
+    if (!ok) errors.push(`gates[${i}] needs an id and a name.`);
+    return ok;
+  });
+  const decisions = ['go', 'no-go', 'delay'];
+  const readinessReviews = ds.readinessReviews.filter((v, i) => {
+    const ok = !!v && typeof v === 'object' && !!v.id && decisions.includes(v.decision) && typeof v.decidedAt === 'string' && !Number.isNaN(Date.parse(v.decidedAt)) && Array.isArray(v.criteria) && !!v.summary;
+    if (!ok) errors.push(`readinessReviews[${i}] needs an id, a decision of go, no-go or delay, a decidedAt date-time, criteria and a summary.`);
+    return ok;
+  });
   return {
     kind: 'dataset',
     dataset: { ...ds, releases, windows, dependencies, milestones, deployments: deployments.map((d) => {
         // A product that no longer exists is dropped from the record; the deployment itself still counts.
         if (d.productId && !products.has(d.productId)) delete d.productId;
         return d;
-      }), dora, settings, uatJourneys, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
+      }), dora, settings, uatJourneys, gates, readinessReviews, changeRequests: ds.changeRequests.filter((c) => ids.has(c.releaseId)) },
     errors,
   };
 }

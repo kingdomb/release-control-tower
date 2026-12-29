@@ -254,7 +254,49 @@ async function github(live, data) {
       say(`Created the private repository ${full}.`);
     }
   }
+  await githubLive(live, owner);
   return schedule(live);
+}
+
+/**
+ * Keep the live folder itself (the built app, the start commands, the instructions) in a private
+ * repository too, so a lost computer does not lose the working tool. It is pushed again after
+ * every update.
+ */
+async function githubLive(live, owner) {
+  if (existsSync(join(live, '.git')) && out('git', ['remote', 'get-url', 'origin'], live) !== null) {
+    say(`Live app already linked to ${out('git', ['remote', 'get-url', 'origin'], live)}`);
+    return pushLive(live);
+  }
+  const name = option('live-repo') ?? (await ask('Name for the private repository that backs up the live app', basename(live)));
+  const full = `${owner}/${name}`;
+  if (out('gh', ['repo', 'view', full, '--json', 'name']) !== null) {
+    say(`A repository named ${full} already exists, so the live app was not backed up. Choose another name with --live-repo.`);
+    return;
+  }
+  if (!existsSync(join(live, '.git'))) out('git', ['init', '-q', '-b', 'main'], live);
+  // Left out: the sync log, and the Node location, which belong to this computer only.
+  write(join(live, '.gitignore'), 'sync.log\nnode-path.txt\n');
+  out('git', ['add', '-A'], live);
+  out('git', ['-c', 'user.name=Release Control Tower', '-c', `user.email=${owner}@users.noreply.github.com`, 'commit', '-q', '-m', 'Live copy of Release Control Tower'], live);
+  if (run('gh', ['repo', 'create', full, '--private', '--source', live, '--remote', 'origin', '--push', '--description', 'Private backup of my Release Control Tower live copy (app, start commands, instructions)'])) {
+    say(`Created the private repository ${full} for the live app.`);
+  } else {
+    say(`Could not create ${full}; the live app is not backed up yet.`);
+  }
+}
+
+/** After a build: record the new state of the live folder and send it, when it is a repository. */
+function pushLive(live) {
+  if (!existsSync(join(live, '.git')) || out('git', ['remote', 'get-url', 'origin'], live) === null) return;
+  out('git', ['add', '-A'], live);
+  if (out('git', ['diff', '--cached', '--quiet'], live) === null) {
+    const owner = out('gh', ['api', 'user', '-q', '.login']) ?? 'user';
+    const version = existsSync(join(live, 'VERSION.txt')) ? readFileSync(join(live, 'VERSION.txt'), 'utf8').trim() : 'update';
+    out('git', ['-c', 'user.name=Release Control Tower', '-c', `user.email=${owner}@users.noreply.github.com`, 'commit', '-q', '-m', version], live);
+  }
+  const branch = out('git', ['rev-parse', '--abbrev-ref', 'HEAD'], live) ?? 'main';
+  say(out('git', ['push', '-q', 'origin', branch], live) !== null ? 'Live app backed up to GitHub.' : 'The live app could not be sent to GitHub just now; it will go with the next update.');
 }
 
 /** Run the sync once a day, and soon after start-up if the computer was off. */
@@ -337,6 +379,8 @@ The data folder is also a private repository: ${remote}
 - **If it fails, the app tells you.** A yellow bar appears at the top of the app saying the copy to GitHub is failing, with the reason. The same happens if it has not run for three days.
 - **No internet:** the changes are still recorded here and are sent the next time it runs.
 - **What is sent:** everything in the data folder except its \`backups\` folder.
+
+**The live app is backed up too.** This folder (the app, the start commands, these instructions) is its own private repository${existsSync(join(live, '.git')) ? `: ${out('git', ['remote', 'get-url', 'origin'], live) ?? 'not linked yet'}` : ' once the setup has linked it'}. It is sent again after every update. On a new computer you can clone it and run the start command straight away; then run the setup once to point it at your data folder there.
 
 **On a new computer:** install the source project, sign in with \`gh auth login\`, run \`npm run live:setup\` with an empty data folder and the same repository name, and answer yes to the GitHub question. It downloads your data. In the app, choose that folder and select **Trust this folder** once.
 
@@ -474,6 +518,7 @@ try {
     build(live);
     // Also refreshes the start and sync commands, and records where Node is now.
     launchers(live, JSON.parse(readFileSync(join(live, 'live.config.json'), 'utf8')).dataDir);
+    pushLive(live);
     say("\nUpdated. Reload the app's browser tab to pick it up.");
     process.exit(0);
   }
@@ -492,6 +537,8 @@ try {
   launchers(live, data);
   const githubState = wantGithub ? await github(live, data) : 'not requested';
   instructions(live, data, githubState);
+  // The instructions were written after the first push; send them too.
+  if (wantGithub) pushLive(live);
 
   step('Done');
   say(`Live app:      ${live}`);
