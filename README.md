@@ -39,6 +39,7 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | CSV and JSON import with column mapping, per-row errors, and templates | Import |
 | Add and delete releases on screen; set up and change teams, products, systems, bookings, and windows, including weekly repeating windows; back up and restore everything | New release, Set up |
 | Spare time counted round the clock or in working hours only | Set up → Working time |
+| Needs attention: one line listing what is overdue (outcomes and reviews not recorded) and what is not ready in the next 7 days, each with a button that opens it | Above the calendar |
 | Keep live data in a local folder (no server): sub-folders by kind, daily backups, and fingerprints plus a seal so changes made outside the app are caught ([details](docs/FOLDER-STORAGE.md)) | Set up → Your data |
 | DORA metrics from your own releases: Deployment Frequency, Lead Time for Changes, MTTR, and Change Failure Rate against a baseline, for everything together, one team, or one product, with a comparison table, a weekly bar graph and outcome pie charts | DORA metrics, How it went in release details |
 | DORA report as a PDF (all four charts) and as a formatted Excel workbook (summary, by team, by product, weekly, deployments; colour-coded) | DORA metrics → Save as PDF, Export to Excel |

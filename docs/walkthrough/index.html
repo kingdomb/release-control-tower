@@ -12,38 +12,48 @@
 <li><a href="#step-4">Narrow it to one team</a></li>
 </ol>
 <strong>Part 2. Finding and fixing problems</strong><ol start="5">
-<li><a href="#step-5">Read a conflict</a></li>
-<li><a href="#step-6">Try a fix before you keep it</a></li>
+<li><a href="#step-5">Start the day with what needs attention</a></li>
+<li><a href="#step-6">Read a conflict</a></li>
+<li><a href="#step-7">Try a fix before you keep it</a></li>
 </ol>
-<strong>Part 3. One release, in detail</strong><ol start="7">
-<li><a href="#step-7">Add a release</a></li>
-<li><a href="#step-8">Fill in the change request</a></li>
-<li><a href="#step-9">Record user acceptance testing</a></li>
-<li><a href="#step-10">Choose how it is deployed, and pass the gates</a></li>
-<li><a href="#step-11">Say what it waits for, and what it touches</a></li>
+<strong>Part 3. One release, in detail</strong><ol start="8">
+<li><a href="#step-8">Add a release</a></li>
+<li><a href="#step-9">Fill in the change request</a></li>
+<li><a href="#step-10">Record user acceptance testing</a></li>
+<li><a href="#step-11">Choose how it is deployed, and note a feature flag</a></li>
+<li><a href="#step-12">Pass the release gates</a></li>
+<li><a href="#step-13">Say what it waits for, and what it touches</a></li>
 </ol>
-<strong>Part 4. Milestones and the critical path</strong><ol start="12">
-<li><a href="#step-12">Open the milestones</a></li>
-<li><a href="#step-13">Show the path on the calendar</a></li>
-<li><a href="#step-14">See how much spare time is really usable</a></li>
+<strong>Part 4. Milestones and the critical path</strong><ol start="14">
+<li><a href="#step-14">Open the milestones</a></li>
+<li><a href="#step-15">Show the path on the calendar</a></li>
+<li><a href="#step-16">See how much spare time is really usable</a></li>
 </ol>
-<strong>Part 5. Setting up the rules</strong><ol start="15">
-<li><a href="#step-15">Add a repeating maintenance window</a></li>
-<li><a href="#step-16">Count spare time in working hours</a></li>
+<strong>Part 5. Setting up the rules</strong><ol start="17">
+<li><a href="#step-17">Set up teams and products</a></li>
+<li><a href="#step-18">Say which environments are shared and which are ephemeral</a></li>
+<li><a href="#step-19">Add a repeating maintenance window</a></li>
+<li><a href="#step-20">Book a shared environment</a></li>
+<li><a href="#step-21">List the systems releases touch</a></li>
+<li><a href="#step-22">Decide the release gates</a></li>
+<li><a href="#step-23">Count spare time in working hours</a></li>
 </ol>
-<strong>Part 6. Before the release: UAT, readiness and the CAB</strong><ol start="17">
-<li><a href="#step-17">Run a UAT round</a></li>
-<li><a href="#step-18">Hold the readiness review</a></li>
-<li><a href="#step-19">Print the CAB agenda</a></li>
+<strong>Part 6. Before the release: UAT, readiness and the CAB</strong><ol start="24">
+<li><a href="#step-24">Run a UAT round</a></li>
+<li><a href="#step-25">Hold the readiness review</a></li>
+<li><a href="#step-26">Print the CAB agenda</a></li>
 </ol>
-<strong>Part 7. After the release: measuring it</strong><ol start="20">
-<li><a href="#step-20">Record how a release went</a></li>
-<li><a href="#step-21">Hold the post-release review</a></li>
-<li><a href="#step-22">Read the DORA metrics</a></li>
-<li><a href="#step-23">Compare teams, and export the report</a></li>
+<strong>Part 7. After the release: measuring it</strong><ol start="27">
+<li><a href="#step-27">Record how a release went</a></li>
+<li><a href="#step-28">Hold the post-release review</a></li>
+<li><a href="#step-29">Read the DORA metrics</a></li>
+<li><a href="#step-30">Compare teams, and export the report</a></li>
 </ol>
-<strong>Part 8. Using it for real</strong><ol start="24">
-<li><a href="#step-24">Go live and choose where your data lives</a></li>
+<strong>Part 8. Using it for real</strong><ol start="31">
+<li><a href="#step-31">Bring in a schedule you already have</a></li>
+<li><a href="#step-32">Send the calendar to Outlook or Google Calendar</a></li>
+<li><a href="#step-33">Find the user guide</a></li>
+<li><a href="#step-34">Go live and choose where your data lives</a></li>
 </ol>
 </nav>
 <h2>Part 1. The calendar</h2><p>Everything starts from one shared calendar. This part shows what is on the screen and the four ways of looking at it.</p>
@@ -68,109 +78,159 @@
 <p class="why"><strong>Why a release manager cares.</strong> A team wants its own calendar. Giving them the same data, filtered, means the team view and the organisation view can never disagree.</p>
 <blockquote><strong>In an interview:</strong> “Each team gets its own view of the same calendar, so there is one source of truth and no reconciling spreadsheets.”</blockquote>
 <h2>Part 2. Finding and fixing problems</h2><p>The app checks eight things. It never blocks you: it flags the problem and suggests a way out.</p>
-<h3 id="step-5">5. Read a conflict</h3><p><strong>Do this</strong></p><ol><li>Look at the top entry in the right-hand column.</li><li>Read its label (which check), its severity, and the sentence explaining it.</li><li>Select <strong>Show on calendar</strong> to jump to the releases involved.</li></ol>
-<img src="05-conflicts.png" alt="Read a conflict" loading="lazy">
+<h3 id="step-5">5. Start the day with what needs attention</h3><p><strong>Do this</strong></p><ol><li>Look at the <strong>Needs attention</strong> line above the calendar.</li><li>Read the count: how many are overdue, and how many fall in the next 7 days.</li><li>Select <strong>Show</strong> to list them.</li><li>Select <strong>Open release</strong> or <strong>Open milestones</strong> on a line to go straight to it.</li></ol>
+<img src="05-attention.png" alt="Start the day with what needs attention" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li><strong>Overdue:</strong> a release whose time has passed without being marked Completed or Cancelled, or a post-release review more than 48 hours late.</li><li><strong>Not ready</strong> or <strong>Check:</strong> a release in the next 7 days with a readiness line that is not green, or with conflicts.</li><li><strong>Late</strong> or <strong>Tight:</strong> a milestone at risk.</li><li>It adds no new rules. It picks out what the app already knows and is close in time.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> A calendar with sixty releases does not tell you where to start. A release manager needs a short list each morning: what has slipped, and what is about to go out without being ready.</p>
+<blockquote><strong>In an interview:</strong> “I start each day from an exceptions list, not the whole calendar: what is overdue, and what ships this week that is not ready.”</blockquote>
+<h3 id="step-6">6. Read a conflict</h3><p><strong>Do this</strong></p><ol><li>Look at the top entry in the right-hand column.</li><li>Read its label (which check), its severity, and the sentence explaining it.</li><li>Select <strong>Show on calendar</strong> to jump to the releases involved.</li></ol>
+<img src="06-conflicts.png" alt="Read a conflict" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Guardrail violation, Critical:</strong> a release falls inside a freeze.</li><li>Under <strong>Suggested</strong>, up to three <strong>Move to…</strong> buttons: slots that clear every time-based check.</li><li>The eight checks are: time overlap, environment double-booking, guardrail, dependency order, incomplete change request, UAT not signed off, release gate not passed, post-release review due.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Blackouts and freezes exist to protect the business at risky moments, such as a financial close or an app-store review. A release inside one is the most serious thing the calendar can show.</p>
 <blockquote><strong>In an interview:</strong> “Guardrails like freezes and blackouts are on the calendar itself, so a risky date is flagged the moment someone picks it.”</blockquote>
-<h3 id="step-6">6. Try a fix before you keep it</h3><p><strong>Do this</strong></p><ol><li>Find the <strong>Time overlap</strong> conflict for Checkout Web.</li><li>Select its first <strong>Move to…</strong> suggestion.</li><li>Read the <strong>What-if</strong> box that appears above the calendar.</li><li>Select <strong>Keep change</strong> to save, or <strong>Discard</strong> to throw it away.</li></ol>
-<img src="06-whatif.png" alt="Try a fix before you keep it" loading="lazy">
+<h3 id="step-7">7. Try a fix before you keep it</h3><p><strong>Do this</strong></p><ol><li>Find the <strong>Time overlap</strong> conflict for Checkout Web.</li><li>Select its first <strong>Move to…</strong> suggestion.</li><li>Read the <strong>What-if</strong> box that appears above the calendar.</li><li>Select <strong>Keep change</strong> to save, or <strong>Discard</strong> to throw it away.</li></ol>
+<img src="07-whatif.png" alt="Try a fix before you keep it" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>New conflicts</strong> the move would cause, and conflicts it would <strong>resolve</strong>.</li><li><strong>Ripple effect:</strong> other releases affected further down the line.</li><li>Nothing is saved until you choose <strong>Keep change</strong>. <strong>Undo</strong> reverses it afterwards.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Moving one release can break three others. Seeing the effect first is the difference between fixing a problem and moving it.</p>
 <blockquote><strong>In an interview:</strong> “Before I move any release I look at the ripple effect, so I never fix one team’s problem by creating another’s.”</blockquote>
 <h2>Part 3. One release, in detail</h2><p>Select any strip to open its details. This is where a release is planned and, later, where you record how it went.</p>
-<h3 id="step-7">7. Add a release</h3><p><strong>Do this</strong></p><ol><li>Select <strong>New release</strong> in the toolbar.</li><li>Type a title. Choose a team and product, or choose <strong>New team…</strong> and type names.</li><li>Choose the environment, the change class, and when it begins and finishes.</li><li>Select <strong>Add release</strong>.</li></ol>
-<img src="07-new-release.png" alt="Add a release" loading="lazy">
+<h3 id="step-8">8. Add a release</h3><p><strong>Do this</strong></p><ol><li>Select <strong>New release</strong> in the toolbar.</li><li>Type a title. Choose a team and product, or choose <strong>New team…</strong> and type names.</li><li>Choose the environment, the change class, and when it begins and finishes.</li><li>Select <strong>Add release</strong>.</li></ol>
+<img src="08-new-release.png" alt="Add a release" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>A short form. Teams, products and environments that do not exist yet are created for you.</li><li>The release appears on the calendar and its details open.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A change calendar is only as good as how easy it is to get a change onto it. If adding one takes a minute, teams will do it.</p>
 <blockquote><strong>In an interview:</strong> “I keep the process lightweight: one short form puts a change on the calendar, so teams adopt it instead of working around it.”</blockquote>
-<h3 id="step-8">8. Fill in the change request</h3><p><strong>Do this</strong></p><ol><li>In the release details, scroll to <strong>Change request</strong>.</li><li>Fill in the five fields.</li><li>A Normal or Emergency change is flagged until it has a <strong>rollback plan</strong> and a <strong>test plan</strong>.</li></ol>
-<img src="08-rfc.png" alt="Fill in the change request" loading="lazy">
+<h3 id="step-9">9. Fill in the change request</h3><p><strong>Do this</strong></p><ol><li>In the release details, scroll to <strong>Change request</strong>.</li><li>Fill in the five fields.</li><li>A Normal or Emergency change is flagged until it has a <strong>rollback plan</strong> and a <strong>test plan</strong>.</li></ol>
+<img src="09-rfc.png" alt="Fill in the change request" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>Description, Impact and risk, Implementation plan, Rollback plan, Test plan.</li><li>A yellow note and “(required)” while a plan is missing.</li><li>At the top, the list of this release’s current problems.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> These five fields are the minimum a Change Advisory Board needs to approve a change. The rollback plan matters most: it is what you do when the change fails.</p>
 <blockquote><strong>In an interview:</strong> “My request-for-change template has five fields: description, impact and risk, implementation plan, rollback plan and test plan. No rollback plan, no approval.”</blockquote>
-<h3 id="step-9">9. Record user acceptance testing</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>User acceptance testing (UAT)</strong>.</li><li>Select <strong>Add a journey</strong> and type what the user does, such as “Earn points on an order”.</li><li>Fill in the tester and the result. Add more journeys the same way.</li><li>When the results are in, fill in <strong>Signed off by</strong>.</li></ol>
-<img src="09-uat-release.png" alt="Record user acceptance testing" loading="lazy">
+<h3 id="step-10">10. Record user acceptance testing</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>User acceptance testing (UAT)</strong>.</li><li>Select <strong>Add a journey</strong> and type what the user does, such as “Earn points on an order”.</li><li>Fill in the tester and the result. Add more journeys the same way.</li><li>When the results are in, fill in <strong>Signed off by</strong>.</li></ol>
+<img src="10-uat-release.png" alt="Record user acceptance testing" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>A status box: Nothing recorded, Still to run, Failed, Passed not signed off, or Signed off.</li><li>One block per journey: tester, result, date, reference, notes.</li><li>A tick box for a release that does not need UAT.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> UAT must test what real users do, not what developers unit-tested. A Normal change to Production without signed-off UAT carries a warning. It is a warning, not a block.</p>
 <blockquote><strong>In an interview:</strong> “I work with product owners so UAT scripts follow real user journeys, and I make sign-off a visible gate with clear go/no-go criteria.”</blockquote>
-<h3 id="step-10">10. Choose how it is deployed, and pass the gates</h3><p><strong>Do this</strong></p><ol><li>Under <strong>Schedule</strong>, choose <strong>How it is deployed</strong>. Read the line under it: it says what the choice means.</li><li>If the change has one, tick <strong>It is behind a feature flag</strong>. It is optional.</li><li>Scroll to <strong>Release gates</strong>.</li><li>For each gate choose the result, and type where the evidence is.</li></ol>
-<img src="10-gates.png" alt="Choose how it is deployed, and pass the gates" loading="lazy">
-<p><strong>What you are looking at</strong></p><ul><li>Four strategies: all at once, rolling, blue/green, canary.</li><li>A feature flag is a separate tick, because it goes with any strategy. The app notes it; it does not switch the flag.</li><li>Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under <strong>Set up → Gates</strong>.</li><li>A gate that is not passed or waived shows as a warning. It never stops the release.</li></ul>
-<p class="why"><strong>Why a release manager cares.</strong> Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.</p>
-<blockquote><strong>In an interview:</strong> “I reduce risk at the deployment level with feature flags, blue/green and canary releases, and I make accessibility, privacy and security scans required evidence before any go/no-go.”</blockquote>
-<h3 id="step-11">11. Say what it waits for, and what it touches</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>Dependencies</strong>.</li><li>Use <strong>Add a release this one waits for</strong> to choose a release that must finish first.</li><li>Under <strong>Systems it touches</strong>, tick the systems this release changes.</li><li>Select <strong>Preview impact</strong>, then <strong>Save changes</strong>.</li></ol>
-<img src="11-dependencies.png" alt="Say what it waits for, and what it touches" loading="lazy">
+<h3 id="step-11">11. Choose how it is deployed, and note a feature flag</h3><p><strong>Do this</strong></p><ol><li>Under <strong>Schedule</strong>, choose <strong>How it is deployed</strong>. Read the line under it: it says what the choice means.</li><li>If the change has one, tick <strong>It is behind a feature flag</strong>. You can type the flag’s name.</li><li>Leave the tick blank if there is no flag. Nothing is flagged for that.</li></ol>
+<img src="11-strategy.png" alt="Choose how it is deployed, and note a feature flag" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Four strategies: all at once, rolling, blue/green, canary.</li><li>A feature flag is a separate tick, because it goes with any strategy.</li><li>The app notes that a flag is used. It does not switch the flag on or off.</li><li>Both appear on the CAB agenda and the readiness review, for example “Blue/green, behind a feature flag (loyalty-points)”.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. A flag separates deploying the code from releasing the feature, so the risky moment can be chosen.</p>
+<blockquote><strong>In an interview:</strong> “I reduce risk at the deployment level with feature flags, blue/green and canary releases, so a bad change is switched off in seconds instead of rolled back.”</blockquote>
+<h3 id="step-12">12. Pass the release gates</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>Release gates</strong>.</li><li>For each gate choose the result, and type where the evidence is.</li></ol>
+<img src="12-gates.png" alt="Pass the release gates" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under <strong>Set up → Gates</strong>.</li><li>A gate that is not passed or waived shows as a warning. It never stops the release.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.</p>
+<blockquote><strong>In an interview:</strong> “I make accessibility, privacy and security scans required evidence before any go/no-go.”</blockquote>
+<h3 id="step-13">13. Say what it waits for, and what it touches</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>Dependencies</strong>.</li><li>Use <strong>Add a release this one waits for</strong> to choose a release that must finish first.</li><li>Under <strong>Systems it touches</strong>, tick the systems this release changes.</li><li>Select <strong>Preview impact</strong>, then <strong>Save changes</strong>.</li></ol>
+<img src="13-dependencies.png" alt="Say what it waits for, and what it touches" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>“Waits for” links, each with a Remove button.</li><li>A tick list of systems, such as Orders Database.</li><li>Saving is two steps on purpose: you always see the effect before it is stored.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Dependencies are how one late release delays another. Shared systems are how two unrelated teams break each other: both changing the same database at once.</p>
 <blockquote><strong>In an interview:</strong> “I map dependencies between releases and the systems they share, because most deployment collisions come from two teams touching the same thing.”</blockquote>
 <h2>Part 4. Milestones and the critical path</h2><p>A milestone is a promise with a date, such as a go-live. The app works out which releases it depends on and which of them have no room to slip.</p>
-<h3 id="step-12">12. Open the milestones</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Milestones</strong> in the header.</li><li>Read the first one: its status, its due date, and the table of releases.</li><li>Numbered rows are the <strong>critical path</strong>.</li></ol>
-<img src="12-milestones.png" alt="Open the milestones" loading="lazy">
+<h3 id="step-14">14. Open the milestones</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Milestones</strong> in the header.</li><li>Read the first one: its status, its due date, and the table of releases.</li><li>Numbered rows are the <strong>critical path</strong>.</li></ol>
+<img src="14-milestones.png" alt="Open the milestones" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Tight:</strong> it finishes on time with less than a day to spare.</li><li>Three production releases numbered 1, 2, 3 with 2 hours of spare time each.</li><li>Earlier staging releases with 12 days of spare time: they have room.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> The critical path is the chain where any delay moves the finish date. It tells you where to spend your attention, and where you can relax.</p>
 <blockquote><strong>In an interview:</strong> “For every go-live I know the critical path: the few releases with no slack, which are the only ones that can make us late.”</blockquote>
-<h3 id="step-13">13. Show the path on the calendar</h3><p><strong>Do this</strong></p><ol><li>In the milestone’s box, select <strong>Show on calendar</strong>.</li><li>Select <strong>Timeline by team</strong>.</li><li>Releases on the path have a heavy border. Critical ones carry their number.</li></ol>
-<img src="13-path.png" alt="Show the path on the calendar" loading="lazy">
+<h3 id="step-15">15. Show the path on the calendar</h3><p><strong>Do this</strong></p><ol><li>In the milestone’s box, select <strong>Show on calendar</strong>.</li><li>Select <strong>Timeline by team</strong>.</li><li>Releases on the path have a heavy border. Critical ones carry their number.</li></ol>
+<img src="15-path.png" alt="Show the path on the calendar" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>A dark flag with a diamond at the milestone’s due date.</li><li>A dashed line down the timeline at that moment.</li><li>Strips numbered 1, 2, 3 stacked against the deadline.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A list of dates does not show risk. Seeing three back-to-back production releases pressed against a deadline does.</p>
 <blockquote><strong>In an interview:</strong> “I show leadership the path to a go-live on the calendar, so the risk is obvious without reading a status report.”</blockquote>
-<h3 id="step-14">14. See how much spare time is really usable</h3><p><strong>Do this</strong></p><ol><li>In the toolbar, set <strong>Show path to milestone</strong> to “Mobile app marketing launch”.</li><li>Select the strip “Android App 7.3 → Production”.</li><li>Scroll to <strong>Milestones and spare time</strong>.</li></ol>
-<img src="14-spare.png" alt="See how much spare time is really usable" loading="lazy">
+<h3 id="step-16">16. See how much spare time is really usable</h3><p><strong>Do this</strong></p><ol><li>In the toolbar, set <strong>Show path to milestone</strong> to “Mobile app marketing launch”.</li><li>Select the strip “Android App 7.3 → Production”.</li><li>Scroll to <strong>Milestones and spare time</strong>.</li></ol>
+<img src="16-spare.png" alt="See how much spare time is really usable" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Spare time: 5d 1h.</strong> How much later it could finish before the milestone is missed.</li><li><strong>Usable: 2d 7h.</strong> A freeze for the mobile team takes the rest away.</li><li>The yellow note names the rule that is in the way.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Spare time on paper is not the same as spare time you can use. A freeze, a blackout or a booked environment can swallow most of it.</p>
 <blockquote><strong>In an interview:</strong> “I separate theoretical slack from usable slack, because a freeze window can turn five days of float into two.”</blockquote>
 <h2>Part 5. Setting up the rules</h2><p>Set up holds everything around the releases: who owns what, how each environment is used, the windows, the bookings, the systems, the gates, and how spare time is counted.</p>
-<h3 id="step-15">15. Add a repeating maintenance window</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Set up</strong>, then <strong>Windows</strong>.</li><li>Choose the kind, type a name, and set from and until.</li><li>Tick <strong>Repeat every week</strong> and say for how many weeks.</li><li>Select <strong>Add … windows</strong>.</li></ol>
-<img src="15-windows.png" alt="Add a repeating maintenance window" loading="lazy">
+<h3 id="step-17">17. Set up teams and products</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Set up</strong>. It opens on <strong>Teams and products</strong>.</li><li>Type a name under <strong>New team</strong> and select <strong>Add team</strong>.</li><li>Type a name under <strong>New product</strong>, choose who owns it, and select <strong>Add product</strong>.</li><li>Use <strong>Rename</strong> or <strong>Remove</strong> on any team or product in the list.</li></ol>
+<img src="17-teams.png" alt="Set up teams and products" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Every team, with its products under it.</li><li>Remove is switched off for a team that still has products, and a product that still has releases.</li><li>Renaming changes the name everywhere at once.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> The calendar is only as good as its list of who owns what. Teams and products are how every view is grouped and filtered, and how DORA metrics are split.</p>
+<blockquote><strong>In an interview:</strong> “I keep one agreed list of teams and the products they own, because every report and every escalation depends on knowing who owns a change.”</blockquote>
+<h3 id="step-18">18. Say which environments are shared and which are ephemeral</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Environments</strong>.</li><li>Leave an environment unticked if every team shares it.</li><li>Tick <strong>Ephemeral</strong> if every change gets its own temporary copy of it.</li><li>If only some teams have temporary environments, tick it on those releases instead, in the release details.</li></ol>
+<img src="18-env-setup.png" alt="Say which environments are shared and which are ephemeral" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Dev, Staging/UAT and Production, each with how many releases go there.</li><li><strong>Shared:</strong> the app flags two releases, or a release and a booking, that want it at once.</li><li><strong>Ephemeral:</strong> releases there are not checked for double-booking. Bookings still show on the Environments view.</li><li>Production is always shared.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Teams queuing for one staging environment is a classic bottleneck. Short-lived environments, one per change, remove the queue. The calendar should check for clashes only where an environment really is shared.</p>
+<blockquote><strong>In an interview:</strong> “Where teams keep colliding in a shared test environment I look at ephemeral environments, one per change, and I keep the calendar honest about which is which.”</blockquote>
+<h3 id="step-19">19. Add a repeating maintenance window</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Windows</strong>.</li><li>Choose the kind, type a name, and set from and until.</li><li>Tick <strong>Repeat every week</strong> and say for how many weeks.</li><li>Select <strong>Add … windows</strong>.</li></ol>
+<img src="19-windows.png" alt="Add a repeating maintenance window" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Maintenance window:</strong> the only time a Normal change to Production is allowed.</li><li><strong>Blackout</strong> and <strong>Freeze:</strong> times when no release may run.</li><li>Each window in the list has <strong>Change</strong> and <strong>Remove</strong>. A series can be changed or removed together.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Maintenance windows tell teams when they may change production. Blackouts tell them when they must not. Putting both on the calendar removes the need to ask.</p>
 <blockquote><strong>In an interview:</strong> “I publish maintenance windows and blackout periods on the change calendar, so teams self-serve instead of asking permission for every date.”</blockquote>
-<h3 id="step-16">16. Count spare time in working hours</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Working time</strong>.</li><li>Tick <strong>Count spare time in working hours only</strong>.</li><li>Choose the working days and hours, then <strong>Save working time</strong>.</li></ol>
-<img src="16-working-time.png" alt="Count spare time in working hours" loading="lazy">
+<h3 id="step-20">20. Book a shared environment</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Bookings</strong>.</li><li>Say what it is for and who booked it.</li><li>Choose the environment, and from and until.</li><li>Select <strong>Add booking</strong>. Use <strong>Change</strong> or <strong>Remove</strong> on any booking in the list.</li></ol>
+<img src="20-bookings.png" alt="Book a shared environment" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Every booking, with its environment and times.</li><li>Bookings are drawn as grey dashed boxes on the <strong>Environments</strong> view.</li><li>A release that lands on a booking in a shared environment is flagged as double-booked.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> A test cycle needs the environment to stay still. Booking it makes that visible to every team before they schedule on top of it.</p>
+<blockquote><strong>In an interview:</strong> “I make test cycles first-class bookings on the calendar, so nobody deploys over a regression run by accident.”</blockquote>
+<h3 id="step-21">21. List the systems releases touch</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Systems</strong>.</li><li>Type a name under <strong>New system</strong>.</li><li>If it relies on another system, choose that under <strong>Depends on</strong>.</li><li>Select <strong>Add system</strong>.</li></ol>
+<img src="21-systems.png" alt="List the systems releases touch" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Every system, and what each depends on.</li><li>Two releases that touch the same system, or systems that depend on each other, at the same time are flagged as a <strong>Time overlap</strong>.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Two teams can break each other without touching the same product, for example by both changing a shared database. Listing systems is how the calendar sees that.</p>
+<blockquote><strong>In an interview:</strong> “I map releases to the systems they touch, so collisions on shared components show up even across teams that never talk.”</blockquote>
+<h3 id="step-22">22. Decide the release gates</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Gates</strong>.</li><li>On a new schedule, select <strong>Add these three</strong> for Accessibility, Data privacy and Security scan.</li><li>Add your own with a name and a line saying what passing means.</li><li>Use <strong>Change</strong> or <strong>Remove</strong> on any gate.</li></ol>
+<img src="22-gates-setup.png" alt="Decide the release gates" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>The gates every Normal change to Production is asked for.</li><li>With no gates set up, no release is asked for any.</li><li>Removing a gate removes the results recorded against it.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Gates only work if they are the same for everyone and written down. Deciding them once, in one place, stops each team inventing its own bar.</p>
+<blockquote><strong>In an interview:</strong> “I agree the release gates once with security, privacy and accessibility leads, then every production change is held to the same evidence.”</blockquote>
+<h3 id="step-23">23. Count spare time in working hours</h3><p><strong>Do this</strong></p><ol><li>Still in <strong>Set up</strong>, select <strong>Working time</strong>.</li><li>Tick <strong>Count spare time in working hours only</strong>.</li><li>Choose the working days and hours, then <strong>Save working time</strong>.</li></ol>
+<img src="23-working-time.png" alt="Count spare time in working hours" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>Days of the week and a begin and finish time.</li><li>After saving, every spare-time figure reads like “2 working days 3h”.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A release that finishes Friday evening with a milestone on Monday morning has 65 hours on the clock but about one hour that anyone is at work.</p>
 <blockquote><strong>In an interview:</strong> “I measure slack in working hours, not clock hours, because a weekend is not time a team can use.”</blockquote>
 <h2>Part 6. Before the release: UAT, readiness and the CAB</h2><p>Three things happen before a change goes to production: users test it, the people responsible decide whether it is ready, and the Change Advisory Board reviews it.</p>
-<h3 id="step-17">17. Run a UAT round</h3><p><strong>Do this</strong></p><ol><li>Select <strong>UAT</strong> in the header.</li><li>Choose a round at the top: every release, one week, or one milestone.</li><li>Change a result straight from the list when one arrives by email.</li><li>Look at <strong>Results still owed</strong> at the bottom to see who to chase.</li></ol>
-<img src="17-uat.png" alt="Run a UAT round" loading="lazy">
+<h3 id="step-24">24. Run a UAT round</h3><p><strong>Do this</strong></p><ol><li>Select <strong>UAT</strong> in the header.</li><li>Choose a round at the top: every release, one week, or one milestone.</li><li>Change a result straight from the list when one arrives by email.</li><li>Look at <strong>Results still owed</strong> at the bottom to see who to chase.</li></ol>
+<img src="24-uat.png" alt="Run a UAT round" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>Four totals: releases signed off, journeys passed, failed, still to run.</li><li>Each release with its journeys and a status box.</li><li><strong>Download form for testers</strong> makes an Excel form. <strong>Import results</strong> reads it back. <strong>Export summary to Excel</strong> is for the official record.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Collecting UAT results is chasing. One page that batches the releases going out together and lists who still owes a result turns that into a checklist.</p>
 <blockquote><strong>In an interview:</strong> “I batch UAT by release train and track every user journey to sign-off, so the go/no-go decision is based on evidence, not on who replied to an email.”</blockquote>
-<h3 id="step-18">18. Hold the readiness review</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Readiness</strong> in the header.</li><li>Choose what you are reviewing: every release, one week, or one milestone.</li><li>Read each release: six lines, each Ready, Check or Not ready.</li><li>Tick what is true under <strong>Asked in the room</strong>, choose Go, No-go or Delay, and select <strong>Record decision</strong>.</li></ol>
-<img src="18-readiness.png" alt="Hold the readiness review" loading="lazy">
+<h3 id="step-25">25. Hold the readiness review</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Readiness</strong> in the header.</li><li>Choose what you are reviewing: every release, one week, or one milestone.</li><li>Read each release: six lines, each Ready, Check or Not ready.</li><li>Tick what is true under <strong>Asked in the room</strong>, choose Go, No-go or Delay, and select <strong>Record decision</strong>.</li></ol>
+<img src="25-readiness.png" alt="Hold the readiness review" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>Three totals: Ready, Check, Not ready.</li><li>For each release: schedule, change request, UAT, gates, deployment, milestone.</li><li><strong>What stands in the way:</strong> every “Not ready” line in the batch.</li><li><strong>Decisions on record:</strong> each decision with its date, who took it and why.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A go-live decision should be taken with every fact on one page, by named people, and written down. If the standards are not met, the right decision is to delay, and the record shows it was a decision and not an accident.</p>
 <blockquote><strong>In an interview:</strong> “A week before go-live I convene a readiness review: one page showing every release against schedule, paperwork, UAT, gates and the critical path. We record go, no-go or delay, and we delay if the standards are not met.”</blockquote>
-<h3 id="step-19">19. Print the CAB agenda</h3><p><strong>Do this</strong></p><ol><li>Select <strong>CAB agenda</strong> in the header.</li><li>Use the arrows to choose the week.</li><li>Select <strong>Print agenda</strong>.</li></ol>
-<img src="19-cab.png" alt="Print the CAB agenda" loading="lazy">
+<h3 id="step-26">26. Print the CAB agenda</h3><p><strong>Do this</strong></p><ol><li>Select <strong>CAB agenda</strong> in the header.</li><li>Use the arrows to choose the week.</li><li>Select <strong>Print agenda</strong>.</li></ol>
+<img src="26-cab.png" alt="Print the CAB agenda" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>The four roles that must attend: Change Manager, Operations, Development, Business / Product.</li><li>Normal changes to approve, Emergency changes to review, Standard changes for information.</li><li>For each change: risk, how it is deployed, whether its request is complete, its UAT and gates, and any milestone it is critical to.</li><li>Milestones, conflicts to resolve, and open risks.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A Change Advisory Board does not need to be a heavy committee. Four roles and a one-page agenda built from the calendar is enough to make good decisions quickly.</p>
 <blockquote><strong>In an interview:</strong> “I start with a minimum viable CAB: a change manager plus operations, development and product, working from an agenda generated straight from the calendar.”</blockquote>
 <h2>Part 7. After the release: measuring it</h2><p>Once a release has run, you record how it went and hold a review. Those records become the four DORA metrics.</p>
-<h3 id="step-20">20. Record how a release went</h3><p><strong>Do this</strong></p><ol><li>Open a Production release that has run.</li><li>Set <strong>Status</strong> to <strong>Completed</strong>.</li><li>Under <strong>How it went</strong>, fill in when work began.</li><li>If it caused a failure, tick the box and fill in when service was restored.</li><li>Preview and save.</li></ol>
-<img src="20-outcome.png" alt="Record how a release went" loading="lazy">
+<h3 id="step-27">27. Record how a release went</h3><p><strong>Do this</strong></p><ol><li>Open a Production release that has run.</li><li>Set <strong>Status</strong> to <strong>Completed</strong>.</li><li>Under <strong>How it went</strong>, fill in when work began.</li><li>If it caused a failure, tick the box and fill in when service was restored.</li><li>Preview and save.</li></ol>
+<img src="27-outcome.png" alt="Record how a release went" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Work began</strong> gives the lead time.</li><li><strong>It caused a failure in production</strong> gives the failure rate.</li><li><strong>Service restored</strong> gives the time to recovery.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> You cannot improve what you do not measure. Three facts per release, recorded honestly, are enough to produce all four metrics.</p>
 <blockquote><strong>In an interview:</strong> “After every production release I record three facts: when work started, whether it failed, and when service was restored. That is all DORA needs.”</blockquote>
-<h3 id="step-21">21. Hold the post-release review</h3><p><strong>Do this</strong></p><ol><li>Still in the release details, scroll to <strong>Post-release review</strong>. It appears once the release is Completed.</li><li>Fill in when the review was held.</li><li>Write what was learned, and what will change, including any improvement to the rollback plan.</li><li>Preview and save.</li></ol>
-<img src="21-review.png" alt="Hold the post-release review" loading="lazy">
+<h3 id="step-28">28. Hold the post-release review</h3><p><strong>Do this</strong></p><ol><li>Still in the release details, scroll to <strong>Post-release review</strong>. It appears once the release is Completed.</li><li>Fill in when the review was held.</li><li>Write what was learned, and what will change, including any improvement to the rollback plan.</li><li>Preview and save.</li></ol>
+<img src="28-review.png" alt="Hold the post-release review" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>When the review is due: 48 hours after the release finished.</li><li>A note saying it is not held yet, or overdue.</li><li>Until it is recorded, the release shows <strong>Post-release review due</strong> in the conflict column.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> The review is where a failure becomes an improvement. Holding it within two days, without blame, and writing down what will change is what stops the same incident happening twice.</p>
 <blockquote><strong>In an interview:</strong> “Within 48 hours of every production release I run a blameless post-mortem, record the lessons, and update the rollback plan for the next cycle.”</blockquote>
-<h3 id="step-22">22. Read the DORA metrics</h3><p><strong>Do this</strong></p><ol><li>Select <strong>DORA metrics</strong> in the header.</li><li>Read the four tiles: the current figure, the baseline, and better or worse.</li><li>Use the buttons above the bar graph to switch metric.</li><li>Grey bars are the baseline weeks, blue bars are the weeks since.</li></ol>
-<img src="22-dora.png" alt="Read the DORA metrics" loading="lazy">
+<h3 id="step-29">29. Read the DORA metrics</h3><p><strong>Do this</strong></p><ol><li>Select <strong>DORA metrics</strong> in the header.</li><li>Read the four tiles: the current figure, the baseline, and better or worse.</li><li>Use the buttons above the bar graph to switch metric.</li><li>Grey bars are the baseline weeks, blue bars are the weeks since.</li></ol>
+<img src="29-dora.png" alt="Read the DORA metrics" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li><strong>Deployment Frequency:</strong> how often changes reach production. Higher is better.</li><li><strong>Lead Time for Changes:</strong> how long a change waits to reach production. Lower is better.</li><li><strong>Mean Time to Recovery:</strong> how long service takes to come back. Lower is better.</li><li><strong>Change Failure Rate:</strong> how many deployments cause a failure. Lower is better.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> Two of the four measure speed and two measure stability. Watching them together stops you buying speed with outages, or stability with stagnation.</p>
 <blockquote><strong>In an interview:</strong> “I measure the release process with the four DORA metrics, against a baseline, so I can show leadership both velocity and stability improving.”</blockquote>
-<h3 id="step-23">23. Compare teams, and export the report</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>Compare</strong> and choose <strong>By team</strong> or <strong>By product</strong>.</li><li>Select a team’s name to see its own tiles and charts.</li><li>Select <strong>Save as PDF</strong> for a report, or <strong>Export to Excel</strong> for a formatted workbook.</li></ol>
-<img src="23-dora-teams.png" alt="Compare teams, and export the report" loading="lazy">
+<h3 id="step-30">30. Compare teams, and export the report</h3><p><strong>Do this</strong></p><ol><li>Scroll to <strong>Compare</strong> and choose <strong>By team</strong> or <strong>By product</strong>.</li><li>Select a team’s name to see its own tiles and charts.</li><li>Select <strong>Save as PDF</strong> for a report, or <strong>Export to Excel</strong> for a formatted workbook.</li></ol>
+<img src="30-dora-teams.png" alt="Compare teams, and export the report" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>One row per team with the four metrics and an arrow against that team’s own history.</li><li>The PDF has all four charts. The workbook has five sheets with colour-coded verdicts.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> An average hides the team that is struggling. Comparing teams shows where to help, and a report you can hand over makes the improvement visible to people who never open the tool.</p>
 <blockquote><strong>In an interview:</strong> “I break the metrics down by team to find where coaching is needed, and I report them to leadership monthly in a format they can read in two minutes.”</blockquote>
 <h2>Part 8. Using it for real</h2><p>The demo is for learning. For your own work, you clear it and keep your data somewhere safe.</p>
-<h3 id="step-24">24. Go live and choose where your data lives</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Set up</strong>, then <strong>Your data</strong>.</li><li>To start your own schedule, select <strong>Go live: clear demo data</strong>.</li><li>To keep your data in a folder on your computer, select <strong>Keep my data in a folder…</strong>.</li><li>Select <strong>Download all data</strong> now and then for a backup.</li></ol>
-<img src="24-data.png" alt="Go live and choose where your data lives" loading="lazy">
+<h3 id="step-31">31. Bring in a schedule you already have</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Import</strong> in the header.</li><li>Choose a CSV or JSON file. <strong>Download CSV template</strong> shows the columns.</li><li>Match your columns to the app’s fields.</li><li>Review what will be added, then import.</li></ol>
+<img src="31-import.png" alt="Bring in a schedule you already have" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>Three numbered stages: choose a file, match columns, review.</li><li>Rows with problems are listed with the reason, and left out.</li><li>A JSON file made by the app’s own backup restores everything.</li><li><strong>Undo</strong> in the header takes back the last saved change, including an import.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> Nobody starts from nothing. The schedule already exists in a spreadsheet or a ticket export, and re-typing it is where errors come from.</p>
+<blockquote><strong>In an interview:</strong> “I bring the existing schedule in from wherever it lives, so day one starts with real data instead of a blank calendar.”</blockquote>
+<h3 id="step-32">32. Send the calendar to Outlook or Google Calendar</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Export .ics</strong> in the header.</li><li>Choose which releases to include: all, or one team’s.</li><li>Select <strong>Download .ics</strong>.</li><li>Open the file in Outlook, Google Calendar or Apple Calendar.</li></ol>
+<img src="32-export.png" alt="Send the calendar to Outlook or Google Calendar" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>A count of the releases that will be in the file.</li><li>Each release becomes one calendar entry with its times and details.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> People live in their own calendars. Putting release dates there means they see them without opening another tool.</p>
+<blockquote><strong>In an interview:</strong> “I publish the release calendar into the calendars people already use, because a schedule nobody sees does not prevent anything.”</blockquote>
+<h3 id="step-33">33. Find the user guide</h3><p><strong>Do this</strong></p><ol><li>Select <strong>User guide</strong> in the header.</li><li>Use the contents list to jump to a section.</li><li>Read <strong>Limitations</strong> before relying on the tool for something new.</li></ol>
+<img src="33-guide.png" alt="Find the user guide" loading="lazy">
+<p><strong>What you are looking at</strong></p><ul><li>The full guide, inside the app, with no internet needed.</li><li>It is the same text as `docs/USER-GUIDE.md` in the repository.</li><li>A <strong>Limitations</strong> section saying plainly what the app does not do.</li></ul>
+<p class="why"><strong>Why a release manager cares.</strong> A tool people rely on needs its rules written down where they work, including what it cannot do.</p>
+<blockquote><strong>In an interview:</strong> “I document how the process works and where its limits are, so the team is never guessing what a warning means.”</blockquote>
+<h3 id="step-34">34. Go live and choose where your data lives</h3><p><strong>Do this</strong></p><ol><li>Select <strong>Set up</strong>, then <strong>Your data</strong>.</li><li>To start your own schedule, select <strong>Go live: clear demo data</strong>.</li><li>To keep your data in a folder on your computer, select <strong>Keep my data in a folder…</strong>.</li><li>Select <strong>Download all data</strong> now and then for a backup.</li></ol>
+<img src="34-data.png" alt="Go live and choose where your data lives" loading="lazy">
 <p><strong>What you are looking at</strong></p><ul><li>Where your data is kept right now.</li><li>A folder keeps a dated backup every day and notices if a file is changed outside the app.</li><li>The line under the app’s title always says where your data is.</li></ul>
 <p class="why"><strong>Why a release manager cares.</strong> A calendar people rely on has to be trustworthy. That means it survives a browser clean-out, it is backed up, and tampering is noticed.</p>
 <blockquote><strong>In an interview:</strong> “I treat the release calendar as a system of record: backed up daily, with an audit trail, so its history can be trusted in a post-incident review.”</blockquote>

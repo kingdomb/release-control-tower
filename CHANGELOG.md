@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-29
+
+### Added
+- **Needs attention.** A line above the calendar with a count of what to look at today: releases
+  whose time has passed without an outcome, post-release reviews due or overdue, releases in the
+  next 7 days that are not ready or have conflicts, and milestones that are late or (within the
+  week) tight. Opened, each line has a button that goes to the release or the milestones. It adds
+  no rules; it picks out what the existing checks already know and is close in time.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
@@ -226,6 +235,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.7.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.0
 [0.6.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.6.0
 [0.5.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.5.0
 [0.4.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.4.0

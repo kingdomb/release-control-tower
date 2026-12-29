@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { AttentionBar } from './components/AttentionBar';
 import { CabAgendaView } from './components/CabAgendaView';
 import { ConflictPanel } from './components/ConflictPanel';
 import { DemoBanner } from './components/DemoBanner';
@@ -16,6 +17,7 @@ import { UatView } from './components/UatView';
 import { MilestonePathControl, ScopeControls, ViewSwitcher, type ViewMode } from './components/Toolbar';
 import { useOverlay } from './components/useOverlay';
 import { WhatIfBar } from './components/WhatIfBar';
+import { attention } from './data/attention';
 import { DAY, startOfLocalDay, toInterval } from './domain/time';
 import type { Conflict, Dataset, Id, Suggestion } from './domain/types';
 import { milestonePlans } from './engine/milestones';
@@ -58,6 +60,8 @@ export default function App() {
     [plans],
   );
   const pathPlan = plans.find((p) => p.milestone.id === pathId);
+  // What to look at today. Worked out from the same data as everything else on screen.
+  const needs = useMemo(() => attention(ds, conflicts, plans, Date.now(), tz), [ds, conflicts, plans, tz]);
   const marks = useMemo(() => chainMarks(pathPlan), [pathPlan]);
 
   const changeScope = (s: Scope) => {
@@ -268,6 +272,7 @@ export default function App() {
       <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 scroll-mt-4" ref={viewRef}>
           <WhatIfBar store={store} onOpenRelease={onSelect} />
+          {committed.releases.length > 0 && <AttentionBar items={needs} onOpenRelease={onSelect} onOpenMilestones={() => setDialog('milestones')} />}
           {pathPlan && (
             <div role="status" className="no-print mb-3 flex flex-wrap items-center gap-2 rounded border border-ink bg-white px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">

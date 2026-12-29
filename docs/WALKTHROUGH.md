@@ -2,7 +2,7 @@
 
 This is a guided tour of the whole tool, in the order a release manager would use it. Every step tells you what to click, shows what you should see, and explains why it matters in the job.
 
-- **Time:** about 40 minutes if you follow along in the app.
+- **Time:** about 50 minutes if you follow along in the app.
 - **You need:** the app open on its demo data. The pictures were taken on the demo with the date fixed at 7 October 2026, so your dates will differ but the screens will match.
 - **Prefer to watch?** [walkthrough/walkthrough.mp4](walkthrough/walkthrough.mp4) is the same tour as a captioned screen recording with no sound.
 - **Reference:** the [User guide](USER-GUIDE.md) has every detail and a full list of what the tool cannot do.
@@ -17,32 +17,42 @@ Each step ends with **In an interview**: one sentence that says what you do as a
   - [3. See who has each environment](#3-see-who-has-each-environment)
   - [4. Narrow it to one team](#4-narrow-it-to-one-team)
 - **Part 2. Finding and fixing problems**
-  - [5. Read a conflict](#5-read-a-conflict)
-  - [6. Try a fix before you keep it](#6-try-a-fix-before-you-keep-it)
+  - [5. Start the day with what needs attention](#5-start-the-day-with-what-needs-attention)
+  - [6. Read a conflict](#6-read-a-conflict)
+  - [7. Try a fix before you keep it](#7-try-a-fix-before-you-keep-it)
 - **Part 3. One release, in detail**
-  - [7. Add a release](#7-add-a-release)
-  - [8. Fill in the change request](#8-fill-in-the-change-request)
-  - [9. Record user acceptance testing](#9-record-user-acceptance-testing)
-  - [10. Choose how it is deployed, and pass the gates](#10-choose-how-it-is-deployed-and-pass-the-gates)
-  - [11. Say what it waits for, and what it touches](#11-say-what-it-waits-for-and-what-it-touches)
+  - [8. Add a release](#8-add-a-release)
+  - [9. Fill in the change request](#9-fill-in-the-change-request)
+  - [10. Record user acceptance testing](#10-record-user-acceptance-testing)
+  - [11. Choose how it is deployed, and note a feature flag](#11-choose-how-it-is-deployed-and-note-a-feature-flag)
+  - [12. Pass the release gates](#12-pass-the-release-gates)
+  - [13. Say what it waits for, and what it touches](#13-say-what-it-waits-for-and-what-it-touches)
 - **Part 4. Milestones and the critical path**
-  - [12. Open the milestones](#12-open-the-milestones)
-  - [13. Show the path on the calendar](#13-show-the-path-on-the-calendar)
-  - [14. See how much spare time is really usable](#14-see-how-much-spare-time-is-really-usable)
+  - [14. Open the milestones](#14-open-the-milestones)
+  - [15. Show the path on the calendar](#15-show-the-path-on-the-calendar)
+  - [16. See how much spare time is really usable](#16-see-how-much-spare-time-is-really-usable)
 - **Part 5. Setting up the rules**
-  - [15. Add a repeating maintenance window](#15-add-a-repeating-maintenance-window)
-  - [16. Count spare time in working hours](#16-count-spare-time-in-working-hours)
+  - [17. Set up teams and products](#17-set-up-teams-and-products)
+  - [18. Say which environments are shared and which are ephemeral](#18-say-which-environments-are-shared-and-which-are-ephemeral)
+  - [19. Add a repeating maintenance window](#19-add-a-repeating-maintenance-window)
+  - [20. Book a shared environment](#20-book-a-shared-environment)
+  - [21. List the systems releases touch](#21-list-the-systems-releases-touch)
+  - [22. Decide the release gates](#22-decide-the-release-gates)
+  - [23. Count spare time in working hours](#23-count-spare-time-in-working-hours)
 - **Part 6. Before the release: UAT, readiness and the CAB**
-  - [17. Run a UAT round](#17-run-a-uat-round)
-  - [18. Hold the readiness review](#18-hold-the-readiness-review)
-  - [19. Print the CAB agenda](#19-print-the-cab-agenda)
+  - [24. Run a UAT round](#24-run-a-uat-round)
+  - [25. Hold the readiness review](#25-hold-the-readiness-review)
+  - [26. Print the CAB agenda](#26-print-the-cab-agenda)
 - **Part 7. After the release: measuring it**
-  - [20. Record how a release went](#20-record-how-a-release-went)
-  - [21. Hold the post-release review](#21-hold-the-postrelease-review)
-  - [22. Read the DORA metrics](#22-read-the-dora-metrics)
-  - [23. Compare teams, and export the report](#23-compare-teams-and-export-the-report)
+  - [27. Record how a release went](#27-record-how-a-release-went)
+  - [28. Hold the post-release review](#28-hold-the-postrelease-review)
+  - [29. Read the DORA metrics](#29-read-the-dora-metrics)
+  - [30. Compare teams, and export the report](#30-compare-teams-and-export-the-report)
 - **Part 8. Using it for real**
-  - [24. Go live and choose where your data lives](#24-go-live-and-choose-where-your-data-lives)
+  - [31. Bring in a schedule you already have](#31-bring-in-a-schedule-you-already-have)
+  - [32. Send the calendar to Outlook or Google Calendar](#32-send-the-calendar-to-outlook-or-google-calendar)
+  - [33. Find the user guide](#33-find-the-user-guide)
+  - [34. Go live and choose where your data lives](#34-go-live-and-choose-where-your-data-lives)
 
 ## Part 1. The calendar
 
@@ -134,7 +144,29 @@ Everything starts from one shared calendar. This part shows what is on the scree
 
 The app checks eight things. It never blocks you: it flags the problem and suggests a way out.
 
-### 5. Read a conflict
+### 5. Start the day with what needs attention
+
+**Do this**
+
+1. Look at the **Needs attention** line above the calendar.
+2. Read the count: how many are overdue, and how many fall in the next 7 days.
+3. Select **Show** to list them.
+4. Select **Open release** or **Open milestones** on a line to go straight to it.
+
+![Start the day with what needs attention](walkthrough/05-attention.png)
+
+**What you are looking at**
+
+- **Overdue:** a release whose time has passed without being marked Completed or Cancelled, or a post-release review more than 48 hours late.
+- **Not ready** or **Check:** a release in the next 7 days with a readiness line that is not green, or with conflicts.
+- **Late** or **Tight:** a milestone at risk.
+- It adds no new rules. It picks out what the app already knows and is close in time.
+
+**Why a release manager cares.** A calendar with sixty releases does not tell you where to start. A release manager needs a short list each morning: what has slipped, and what is about to go out without being ready.
+
+> **In an interview:** “I start each day from an exceptions list, not the whole calendar: what is overdue, and what ships this week that is not ready.”
+
+### 6. Read a conflict
 
 **Do this**
 
@@ -142,7 +174,7 @@ The app checks eight things. It never blocks you: it flags the problem and sugge
 2. Read its label (which check), its severity, and the sentence explaining it.
 3. Select **Show on calendar** to jump to the releases involved.
 
-![Read a conflict](walkthrough/05-conflicts.png)
+![Read a conflict](walkthrough/06-conflicts.png)
 
 **What you are looking at**
 
@@ -154,7 +186,7 @@ The app checks eight things. It never blocks you: it flags the problem and sugge
 
 > **In an interview:** “Guardrails like freezes and blackouts are on the calendar itself, so a risky date is flagged the moment someone picks it.”
 
-### 6. Try a fix before you keep it
+### 7. Try a fix before you keep it
 
 **Do this**
 
@@ -163,7 +195,7 @@ The app checks eight things. It never blocks you: it flags the problem and sugge
 3. Read the **What-if** box that appears above the calendar.
 4. Select **Keep change** to save, or **Discard** to throw it away.
 
-![Try a fix before you keep it](walkthrough/06-whatif.png)
+![Try a fix before you keep it](walkthrough/07-whatif.png)
 
 **What you are looking at**
 
@@ -179,7 +211,7 @@ The app checks eight things. It never blocks you: it flags the problem and sugge
 
 Select any strip to open its details. This is where a release is planned and, later, where you record how it went.
 
-### 7. Add a release
+### 8. Add a release
 
 **Do this**
 
@@ -188,7 +220,7 @@ Select any strip to open its details. This is where a release is planned and, la
 3. Choose the environment, the change class, and when it begins and finishes.
 4. Select **Add release**.
 
-![Add a release](walkthrough/07-new-release.png)
+![Add a release](walkthrough/08-new-release.png)
 
 **What you are looking at**
 
@@ -199,7 +231,7 @@ Select any strip to open its details. This is where a release is planned and, la
 
 > **In an interview:** “I keep the process lightweight: one short form puts a change on the calendar, so teams adopt it instead of working around it.”
 
-### 8. Fill in the change request
+### 9. Fill in the change request
 
 **Do this**
 
@@ -207,7 +239,7 @@ Select any strip to open its details. This is where a release is planned and, la
 2. Fill in the five fields.
 3. A Normal or Emergency change is flagged until it has a **rollback plan** and a **test plan**.
 
-![Fill in the change request](walkthrough/08-rfc.png)
+![Fill in the change request](walkthrough/09-rfc.png)
 
 **What you are looking at**
 
@@ -219,7 +251,7 @@ Select any strip to open its details. This is where a release is planned and, la
 
 > **In an interview:** “My request-for-change template has five fields: description, impact and risk, implementation plan, rollback plan and test plan. No rollback plan, no approval.”
 
-### 9. Record user acceptance testing
+### 10. Record user acceptance testing
 
 **Do this**
 
@@ -228,7 +260,7 @@ Select any strip to open its details. This is where a release is planned and, la
 3. Fill in the tester and the result. Add more journeys the same way.
 4. When the results are in, fill in **Signed off by**.
 
-![Record user acceptance testing](walkthrough/09-uat-release.png)
+![Record user acceptance testing](walkthrough/10-uat-release.png)
 
 **What you are looking at**
 
@@ -240,29 +272,46 @@ Select any strip to open its details. This is where a release is planned and, la
 
 > **In an interview:** “I work with product owners so UAT scripts follow real user journeys, and I make sign-off a visible gate with clear go/no-go criteria.”
 
-### 10. Choose how it is deployed, and pass the gates
+### 11. Choose how it is deployed, and note a feature flag
 
 **Do this**
 
 1. Under **Schedule**, choose **How it is deployed**. Read the line under it: it says what the choice means.
-2. If the change has one, tick **It is behind a feature flag**. It is optional.
-3. Scroll to **Release gates**.
-4. For each gate choose the result, and type where the evidence is.
+2. If the change has one, tick **It is behind a feature flag**. You can type the flag’s name.
+3. Leave the tick blank if there is no flag. Nothing is flagged for that.
 
-![Choose how it is deployed, and pass the gates](walkthrough/10-gates.png)
+![Choose how it is deployed, and note a feature flag](walkthrough/11-strategy.png)
 
 **What you are looking at**
 
 - Four strategies: all at once, rolling, blue/green, canary.
-- A feature flag is a separate tick, because it goes with any strategy. The app notes it; it does not switch the flag.
+- A feature flag is a separate tick, because it goes with any strategy.
+- The app notes that a flag is used. It does not switch the flag on or off.
+- Both appear on the CAB agenda and the readiness review, for example “Blue/green, behind a feature flag (loyalty-points)”.
+
+**Why a release manager cares.** Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. A flag separates deploying the code from releasing the feature, so the risky moment can be chosen.
+
+> **In an interview:** “I reduce risk at the deployment level with feature flags, blue/green and canary releases, so a bad change is switched off in seconds instead of rolled back.”
+
+### 12. Pass the release gates
+
+**Do this**
+
+1. Scroll to **Release gates**.
+2. For each gate choose the result, and type where the evidence is.
+
+![Pass the release gates](walkthrough/12-gates.png)
+
+**What you are looking at**
+
 - Three gates in the demo: Accessibility, Data privacy, Security scan. Gates are defined once under **Set up → Gates**.
 - A gate that is not passed or waived shows as a warning. It never stops the release.
 
-**Why a release manager cares.** Blue/green, canary and feature flags make a failure small and quick to undo, which is safer than relying on a rollback. Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.
+**Why a release manager cares.** Gates turn legal and security obligations into evidence you can point to, instead of something everyone assumes someone else checked.
 
-> **In an interview:** “I reduce risk at the deployment level with feature flags, blue/green and canary releases, and I make accessibility, privacy and security scans required evidence before any go/no-go.”
+> **In an interview:** “I make accessibility, privacy and security scans required evidence before any go/no-go.”
 
-### 11. Say what it waits for, and what it touches
+### 13. Say what it waits for, and what it touches
 
 **Do this**
 
@@ -271,7 +320,7 @@ Select any strip to open its details. This is where a release is planned and, la
 3. Under **Systems it touches**, tick the systems this release changes.
 4. Select **Preview impact**, then **Save changes**.
 
-![Say what it waits for, and what it touches](walkthrough/11-dependencies.png)
+![Say what it waits for, and what it touches](walkthrough/13-dependencies.png)
 
 **What you are looking at**
 
@@ -287,7 +336,7 @@ Select any strip to open its details. This is where a release is planned and, la
 
 A milestone is a promise with a date, such as a go-live. The app works out which releases it depends on and which of them have no room to slip.
 
-### 12. Open the milestones
+### 14. Open the milestones
 
 **Do this**
 
@@ -295,7 +344,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 2. Read the first one: its status, its due date, and the table of releases.
 3. Numbered rows are the **critical path**.
 
-![Open the milestones](walkthrough/12-milestones.png)
+![Open the milestones](walkthrough/14-milestones.png)
 
 **What you are looking at**
 
@@ -307,7 +356,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 
 > **In an interview:** “For every go-live I know the critical path: the few releases with no slack, which are the only ones that can make us late.”
 
-### 13. Show the path on the calendar
+### 15. Show the path on the calendar
 
 **Do this**
 
@@ -315,7 +364,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 2. Select **Timeline by team**.
 3. Releases on the path have a heavy border. Critical ones carry their number.
 
-![Show the path on the calendar](walkthrough/13-path.png)
+![Show the path on the calendar](walkthrough/15-path.png)
 
 **What you are looking at**
 
@@ -327,7 +376,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 
 > **In an interview:** “I show leadership the path to a go-live on the calendar, so the risk is obvious without reading a status report.”
 
-### 14. See how much spare time is really usable
+### 16. See how much spare time is really usable
 
 **Do this**
 
@@ -335,7 +384,7 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 2. Select the strip “Android App 7.3 → Production”.
 3. Scroll to **Milestones and spare time**.
 
-![See how much spare time is really usable](walkthrough/14-spare.png)
+![See how much spare time is really usable](walkthrough/16-spare.png)
 
 **What you are looking at**
 
@@ -351,16 +400,59 @@ A milestone is a promise with a date, such as a go-live. The app works out which
 
 Set up holds everything around the releases: who owns what, how each environment is used, the windows, the bookings, the systems, the gates, and how spare time is counted.
 
-### 15. Add a repeating maintenance window
+### 17. Set up teams and products
 
 **Do this**
 
-1. Select **Set up**, then **Windows**.
+1. Select **Set up**. It opens on **Teams and products**.
+2. Type a name under **New team** and select **Add team**.
+3. Type a name under **New product**, choose who owns it, and select **Add product**.
+4. Use **Rename** or **Remove** on any team or product in the list.
+
+![Set up teams and products](walkthrough/17-teams.png)
+
+**What you are looking at**
+
+- Every team, with its products under it.
+- Remove is switched off for a team that still has products, and a product that still has releases.
+- Renaming changes the name everywhere at once.
+
+**Why a release manager cares.** The calendar is only as good as its list of who owns what. Teams and products are how every view is grouped and filtered, and how DORA metrics are split.
+
+> **In an interview:** “I keep one agreed list of teams and the products they own, because every report and every escalation depends on knowing who owns a change.”
+
+### 18. Say which environments are shared and which are ephemeral
+
+**Do this**
+
+1. Still in **Set up**, select **Environments**.
+2. Leave an environment unticked if every team shares it.
+3. Tick **Ephemeral** if every change gets its own temporary copy of it.
+4. If only some teams have temporary environments, tick it on those releases instead, in the release details.
+
+![Say which environments are shared and which are ephemeral](walkthrough/18-env-setup.png)
+
+**What you are looking at**
+
+- Dev, Staging/UAT and Production, each with how many releases go there.
+- **Shared:** the app flags two releases, or a release and a booking, that want it at once.
+- **Ephemeral:** releases there are not checked for double-booking. Bookings still show on the Environments view.
+- Production is always shared.
+
+**Why a release manager cares.** Teams queuing for one staging environment is a classic bottleneck. Short-lived environments, one per change, remove the queue. The calendar should check for clashes only where an environment really is shared.
+
+> **In an interview:** “Where teams keep colliding in a shared test environment I look at ephemeral environments, one per change, and I keep the calendar honest about which is which.”
+
+### 19. Add a repeating maintenance window
+
+**Do this**
+
+1. Still in **Set up**, select **Windows**.
 2. Choose the kind, type a name, and set from and until.
 3. Tick **Repeat every week** and say for how many weeks.
 4. Select **Add … windows**.
 
-![Add a repeating maintenance window](walkthrough/15-windows.png)
+![Add a repeating maintenance window](walkthrough/19-windows.png)
 
 **What you are looking at**
 
@@ -372,7 +464,69 @@ Set up holds everything around the releases: who owns what, how each environment
 
 > **In an interview:** “I publish maintenance windows and blackout periods on the change calendar, so teams self-serve instead of asking permission for every date.”
 
-### 16. Count spare time in working hours
+### 20. Book a shared environment
+
+**Do this**
+
+1. Still in **Set up**, select **Bookings**.
+2. Say what it is for and who booked it.
+3. Choose the environment, and from and until.
+4. Select **Add booking**. Use **Change** or **Remove** on any booking in the list.
+
+![Book a shared environment](walkthrough/20-bookings.png)
+
+**What you are looking at**
+
+- Every booking, with its environment and times.
+- Bookings are drawn as grey dashed boxes on the **Environments** view.
+- A release that lands on a booking in a shared environment is flagged as double-booked.
+
+**Why a release manager cares.** A test cycle needs the environment to stay still. Booking it makes that visible to every team before they schedule on top of it.
+
+> **In an interview:** “I make test cycles first-class bookings on the calendar, so nobody deploys over a regression run by accident.”
+
+### 21. List the systems releases touch
+
+**Do this**
+
+1. Still in **Set up**, select **Systems**.
+2. Type a name under **New system**.
+3. If it relies on another system, choose that under **Depends on**.
+4. Select **Add system**.
+
+![List the systems releases touch](walkthrough/21-systems.png)
+
+**What you are looking at**
+
+- Every system, and what each depends on.
+- Two releases that touch the same system, or systems that depend on each other, at the same time are flagged as a **Time overlap**.
+
+**Why a release manager cares.** Two teams can break each other without touching the same product, for example by both changing a shared database. Listing systems is how the calendar sees that.
+
+> **In an interview:** “I map releases to the systems they touch, so collisions on shared components show up even across teams that never talk.”
+
+### 22. Decide the release gates
+
+**Do this**
+
+1. Still in **Set up**, select **Gates**.
+2. On a new schedule, select **Add these three** for Accessibility, Data privacy and Security scan.
+3. Add your own with a name and a line saying what passing means.
+4. Use **Change** or **Remove** on any gate.
+
+![Decide the release gates](walkthrough/22-gates-setup.png)
+
+**What you are looking at**
+
+- The gates every Normal change to Production is asked for.
+- With no gates set up, no release is asked for any.
+- Removing a gate removes the results recorded against it.
+
+**Why a release manager cares.** Gates only work if they are the same for everyone and written down. Deciding them once, in one place, stops each team inventing its own bar.
+
+> **In an interview:** “I agree the release gates once with security, privacy and accessibility leads, then every production change is held to the same evidence.”
+
+### 23. Count spare time in working hours
 
 **Do this**
 
@@ -380,7 +534,7 @@ Set up holds everything around the releases: who owns what, how each environment
 2. Tick **Count spare time in working hours only**.
 3. Choose the working days and hours, then **Save working time**.
 
-![Count spare time in working hours](walkthrough/16-working-time.png)
+![Count spare time in working hours](walkthrough/23-working-time.png)
 
 **What you are looking at**
 
@@ -395,7 +549,7 @@ Set up holds everything around the releases: who owns what, how each environment
 
 Three things happen before a change goes to production: users test it, the people responsible decide whether it is ready, and the Change Advisory Board reviews it.
 
-### 17. Run a UAT round
+### 24. Run a UAT round
 
 **Do this**
 
@@ -404,7 +558,7 @@ Three things happen before a change goes to production: users test it, the peopl
 3. Change a result straight from the list when one arrives by email.
 4. Look at **Results still owed** at the bottom to see who to chase.
 
-![Run a UAT round](walkthrough/17-uat.png)
+![Run a UAT round](walkthrough/24-uat.png)
 
 **What you are looking at**
 
@@ -416,7 +570,7 @@ Three things happen before a change goes to production: users test it, the peopl
 
 > **In an interview:** “I batch UAT by release train and track every user journey to sign-off, so the go/no-go decision is based on evidence, not on who replied to an email.”
 
-### 18. Hold the readiness review
+### 25. Hold the readiness review
 
 **Do this**
 
@@ -425,7 +579,7 @@ Three things happen before a change goes to production: users test it, the peopl
 3. Read each release: six lines, each Ready, Check or Not ready.
 4. Tick what is true under **Asked in the room**, choose Go, No-go or Delay, and select **Record decision**.
 
-![Hold the readiness review](walkthrough/18-readiness.png)
+![Hold the readiness review](walkthrough/25-readiness.png)
 
 **What you are looking at**
 
@@ -438,7 +592,7 @@ Three things happen before a change goes to production: users test it, the peopl
 
 > **In an interview:** “A week before go-live I convene a readiness review: one page showing every release against schedule, paperwork, UAT, gates and the critical path. We record go, no-go or delay, and we delay if the standards are not met.”
 
-### 19. Print the CAB agenda
+### 26. Print the CAB agenda
 
 **Do this**
 
@@ -446,7 +600,7 @@ Three things happen before a change goes to production: users test it, the peopl
 2. Use the arrows to choose the week.
 3. Select **Print agenda**.
 
-![Print the CAB agenda](walkthrough/19-cab.png)
+![Print the CAB agenda](walkthrough/26-cab.png)
 
 **What you are looking at**
 
@@ -463,7 +617,7 @@ Three things happen before a change goes to production: users test it, the peopl
 
 Once a release has run, you record how it went and hold a review. Those records become the four DORA metrics.
 
-### 20. Record how a release went
+### 27. Record how a release went
 
 **Do this**
 
@@ -473,7 +627,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 4. If it caused a failure, tick the box and fill in when service was restored.
 5. Preview and save.
 
-![Record how a release went](walkthrough/20-outcome.png)
+![Record how a release went](walkthrough/27-outcome.png)
 
 **What you are looking at**
 
@@ -485,7 +639,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 
 > **In an interview:** “After every production release I record three facts: when work started, whether it failed, and when service was restored. That is all DORA needs.”
 
-### 21. Hold the post-release review
+### 28. Hold the post-release review
 
 **Do this**
 
@@ -494,7 +648,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 3. Write what was learned, and what will change, including any improvement to the rollback plan.
 4. Preview and save.
 
-![Hold the post-release review](walkthrough/21-review.png)
+![Hold the post-release review](walkthrough/28-review.png)
 
 **What you are looking at**
 
@@ -506,7 +660,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 
 > **In an interview:** “Within 48 hours of every production release I run a blameless post-mortem, record the lessons, and update the rollback plan for the next cycle.”
 
-### 22. Read the DORA metrics
+### 29. Read the DORA metrics
 
 **Do this**
 
@@ -515,7 +669,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 3. Use the buttons above the bar graph to switch metric.
 4. Grey bars are the baseline weeks, blue bars are the weeks since.
 
-![Read the DORA metrics](walkthrough/22-dora.png)
+![Read the DORA metrics](walkthrough/29-dora.png)
 
 **What you are looking at**
 
@@ -528,7 +682,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 
 > **In an interview:** “I measure the release process with the four DORA metrics, against a baseline, so I can show leadership both velocity and stability improving.”
 
-### 23. Compare teams, and export the report
+### 30. Compare teams, and export the report
 
 **Do this**
 
@@ -536,7 +690,7 @@ Once a release has run, you record how it went and hold a review. Those records 
 2. Select a team’s name to see its own tiles and charts.
 3. Select **Save as PDF** for a report, or **Export to Excel** for a formatted workbook.
 
-![Compare teams, and export the report](walkthrough/23-dora-teams.png)
+![Compare teams, and export the report](walkthrough/30-dora-teams.png)
 
 **What you are looking at**
 
@@ -551,7 +705,69 @@ Once a release has run, you record how it went and hold a review. Those records 
 
 The demo is for learning. For your own work, you clear it and keep your data somewhere safe.
 
-### 24. Go live and choose where your data lives
+### 31. Bring in a schedule you already have
+
+**Do this**
+
+1. Select **Import** in the header.
+2. Choose a CSV or JSON file. **Download CSV template** shows the columns.
+3. Match your columns to the app’s fields.
+4. Review what will be added, then import.
+
+![Bring in a schedule you already have](walkthrough/31-import.png)
+
+**What you are looking at**
+
+- Three numbered stages: choose a file, match columns, review.
+- Rows with problems are listed with the reason, and left out.
+- A JSON file made by the app’s own backup restores everything.
+- **Undo** in the header takes back the last saved change, including an import.
+
+**Why a release manager cares.** Nobody starts from nothing. The schedule already exists in a spreadsheet or a ticket export, and re-typing it is where errors come from.
+
+> **In an interview:** “I bring the existing schedule in from wherever it lives, so day one starts with real data instead of a blank calendar.”
+
+### 32. Send the calendar to Outlook or Google Calendar
+
+**Do this**
+
+1. Select **Export .ics** in the header.
+2. Choose which releases to include: all, or one team’s.
+3. Select **Download .ics**.
+4. Open the file in Outlook, Google Calendar or Apple Calendar.
+
+![Send the calendar to Outlook or Google Calendar](walkthrough/32-export.png)
+
+**What you are looking at**
+
+- A count of the releases that will be in the file.
+- Each release becomes one calendar entry with its times and details.
+
+**Why a release manager cares.** People live in their own calendars. Putting release dates there means they see them without opening another tool.
+
+> **In an interview:** “I publish the release calendar into the calendars people already use, because a schedule nobody sees does not prevent anything.”
+
+### 33. Find the user guide
+
+**Do this**
+
+1. Select **User guide** in the header.
+2. Use the contents list to jump to a section.
+3. Read **Limitations** before relying on the tool for something new.
+
+![Find the user guide](walkthrough/33-guide.png)
+
+**What you are looking at**
+
+- The full guide, inside the app, with no internet needed.
+- It is the same text as `docs/USER-GUIDE.md` in the repository.
+- A **Limitations** section saying plainly what the app does not do.
+
+**Why a release manager cares.** A tool people rely on needs its rules written down where they work, including what it cannot do.
+
+> **In an interview:** “I document how the process works and where its limits are, so the team is never guessing what a warning means.”
+
+### 34. Go live and choose where your data lives
 
 **Do this**
 
@@ -560,7 +776,7 @@ The demo is for learning. For your own work, you clear it and keep your data som
 3. To keep your data in a folder on your computer, select **Keep my data in a folder…**.
 4. Select **Download all data** now and then for a backup.
 
-![Go live and choose where your data lives](walkthrough/24-data.png)
+![Go live and choose where your data lives](walkthrough/34-data.png)
 
 **What you are looking at**
 
