@@ -386,6 +386,10 @@ The data folder is also a private repository: ${remote}
 
 **The live app is backed up too.** This folder (the app, the start commands, these instructions) is its own private repository${existsSync(join(live, '.git')) ? `: ${out('git', ['remote', 'get-url', 'origin'], live) ?? 'not linked yet'}` : ' once the setup has linked it'}. It is sent again after every update. On a new computer you can clone it and run the start command straight away; then run the setup once to point it at your data folder there.
 
+**If this folder is deleted or damaged:** your data is not in it, so nothing is lost. Run \`gh repo clone <your-account>/<this folder's name> <this folder's path>\`, then the start command.
+
+**If the data folder is deleted or damaged:** close the app, then either \`gh repo clone <your-account>/<data folder's name> <data folder's path>\` (the folder must be missing or empty), or on Linux with the daily copy installed, \`sudo rct-restore latest\`. Start the app; if it asks, choose the folder again under Set up, Your data, and select Trust this folder. Full steps: docs/LIVE-INSTANCE.md in the source project, "If a folder is lost or damaged".
+
 **On a new computer:** install the source project, sign in with \`gh auth login\`, run \`npm run live:setup\` with an empty data folder and the same repository name, and answer yes to the GitHub question. It downloads your data. In the app, choose that folder and select **Trust this folder** once.
 
 **Going back to an earlier day:** close the app's tab, then in the data folder run \`git log --oneline\` and \`git checkout <code> -- .\`.`

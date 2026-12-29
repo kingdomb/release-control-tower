@@ -90,6 +90,59 @@ Run `sync.sh` (Linux, macOS) or `sync.cmd` (Windows) in the live folder, and rea
 3. The setup sees the repository already exists and downloads your data into the folder.
 4. Start the app, choose that folder in **Set up → Your data**, and select **Trust this folder** once. (The seal key stays in the browser that made it, so a new browser cannot check the seal.)
 
+## If a folder is lost or damaged
+
+You have two folders: the **live app folder** (the tool) and the **data folder** (your schedule). Each can be rebuilt on its own. Close the app's browser tab before you start.
+
+### Which copies exist
+
+| Copy | Holds | Made | Needs |
+| --- | --- | --- | --- |
+| Private GitHub repository named after the live app folder | The tool, start commands, instructions, walkthrough | Every time you run the update command | You answered **yes** to GitHub at setup |
+| Private GitHub repository named after the data folder | Your data | Automatically, the day's changes | You answered **yes** to GitHub at setup |
+| Root-owned daily copies in `/var/backups/release-control-tower` (Linux) | Your data, one file per day | Daily, 30 days kept by default | You installed the daily copy (see [FOLDER-STORAGE.md](FOLDER-STORAGE.md)) |
+| `backups` inside the data folder | Your data, 14 days | Daily, by the app | Nothing, but it is lost if the whole data folder is lost |
+
+### The live app folder is lost
+
+Your data is not in this folder, so nothing is lost. Either:
+
+- **From GitHub:** `gh repo clone <your-account>/<live-folder-name> <path to the live folder>`, then run the start command in it. Put it back at the same path, so the settings in it still point at your data folder.
+- **From the source project:** run `npm run live:setup` again with the same two folders. It rebuilds the tool. If it says the GitHub repository already exists, the rebuilt folder still works; use the first route instead if you want it linked to GitHub again.
+
+### The data folder is lost or damaged
+
+Pick whichever copy is newest.
+
+- **From the root-owned daily copy (Linux):** `sudo rct-restore` lists the days; `sudo rct-restore latest` puts the newest back, at the same path. Anything still in the folder is moved aside first, not deleted. This copy does not include the GitHub link; if the folder was deleted outright, use the next route or run the setup again afterwards to re-link it.
+- **From GitHub:** `gh repo clone <your-account>/<data-folder-name> <path to the data folder>`. The folder must not exist yet, or must be empty.
+- **Only some files are damaged:** just open the app. It refuses the damaged folder, names the file, and offers to restore the last backup from inside the folder.
+
+Then start the app. If it does not open your data by itself, go to **Set up → Your data**, choose the folder again, and if asked select **Trust this folder** (see below).
+
+### Both are lost, or it is a new computer
+
+1. Install Node.js and the GitHub tool, and run `gh auth login` ("What you need first").
+2. Get the tool back: clone the live app repository, as above.
+3. Get the data back: clone the data repository, or run `sudo rct-restore latest`, as above.
+4. Start the app, go to **Set up → Your data**, choose the data folder, and select **Trust this folder** once.
+
+If both folders are at the same paths as before, nothing else is needed. If the paths changed, run `npm run live:setup` from the source project with the new paths so the start, sync and update commands know them.
+
+### What you lose
+
+- **From GitHub:** anything changed since the last successful send. `sync.log` in the live folder says when that was.
+- **From the daily copy:** anything changed since that day's copy.
+- **If you answered no to GitHub and did not install the daily copy:** deleting the data folder loses the data. The only other copy would be a file you made with **Download all data**.
+
+### Why "Trust this folder" appears
+
+The app seals the data folder with a key that stays inside the browser that made it. A different browser, a new computer, or a browser whose site data was cleared cannot check the seal, so it asks once. The file fingerprints are still checked. If you restored the folder yourself, it is safe to trust.
+
+### How this was checked
+
+Cloning both repositories into an empty place and starting the app from the cloned copy was tried on Linux and worked. Restoring with `rct-restore` and reopening the restored folder in the browser has not been tried end to end.
+
 ## Start it
 
 | Linux, macOS | Windows |
