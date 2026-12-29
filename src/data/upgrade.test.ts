@@ -6,6 +6,7 @@ import { buildCabAgenda } from '../export/cabAgenda';
 import { validateDataset } from './import/parse';
 import { deploymentText, isEphemeral, releaseReadiness } from './readiness';
 import { generateSeed } from './seed/generate';
+import { environmentLanes } from '../views/lanes';
 import { upgradeDataset } from './upgrade';
 
 const release = (over: Partial<Release> = {}): Release => ({
@@ -100,6 +101,17 @@ describe('ephemeral environment', () => {
     expect(isEphemeral(ds, release({ environmentId: 'stg', ephemeral: true }))).toBe(true);
     expect(isEphemeral(eph, release({ environmentId: 'stg' }))).toBe(true);
     expect(isEphemeral(eph, release({ environmentId: 'prod', ephemeral: true }))).toBe(false);
+  });
+
+  it('keeps bookings drawn on an ephemeral environment: only the clash check leaves them out', () => {
+    const booking = { id: 'b1', environmentId: 'stg', title: 'Regression', owner: 'QA', startAt: '2026-10-10T09:00:00.000Z', endAt: '2026-10-10T18:00:00.000Z' };
+    const r = release({ environmentId: 'stg' });
+    const shared = data([r], { bookings: [booking] });
+    const eph = { ...shared, environments: shared.environments.map((e) => (e.id === 'stg' ? { ...e, ephemeral: true } : e)) };
+    const drawn = (ds: Dataset) => environmentLanes(ds, ds.releases, [], 'UTC').items.filter((i) => i.booking).map((i) => i.id);
+    const clashes = (ds: Dataset) => evaluate(ds, { timeZone: 'UTC', withSuggestions: false }).filter((c) => c.rule === 'environment-double-booking').length;
+    expect([drawn(shared), clashes(shared)]).toEqual([['b1'], 1]);
+    expect([drawn(eph), clashes(eph)]).toEqual([['b1'], 0]);
   });
 
   it('is named on the CAB agenda', () => {

@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
   change gets its own temporary copy), or tick it on a single release. Those releases are left out
   of the double-booking check and labelled on the timeline, in the release details and on the CAB
   agenda. Production is always shared. The app records this; it does not create environments.
+  Bookings on an ephemeral environment stay drawn on the Environments view; they are only left
+  out of the clash check.
 - **Feature flag** as an optional tick on a release, with an optional flag name. It goes with any
   deployment strategy and raises no warning when left blank. The app does not switch flags.
 

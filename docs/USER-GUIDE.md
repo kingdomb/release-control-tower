@@ -147,7 +147,7 @@ Select **Set up** in the header. It has eight parts.
 This says how each environment is used. It only records it: the app does not create environments.
 
 - **Shared** (the default): every team uses the same one in turn. The app flags two releases, or a release and a booking, that want it at once.
-- **Ephemeral:** every change gets its own temporary copy. Tick **Ephemeral** for Dev or Staging/UAT. Releases there are no longer checked for double-booking, and bookings on it are ignored.
+- **Ephemeral:** every change gets its own temporary copy. Tick **Ephemeral** for Dev or Staging/UAT. Releases and bookings there are no longer checked for double-booking. Bookings still show on the Environments view.
 - **Production is always shared.** There is one Production.
 - If only some teams have temporary environments, leave the environment shared and tick **It uses its own temporary (ephemeral) environment** on those releases instead.
 
@@ -433,7 +433,7 @@ Test environments are used in one of two ways.
 | What it is | One environment that every team uses in turn | A temporary copy made for one change, then thrown away |
 | Can two releases clash? | Yes | No, each has its own |
 | Do you book it? | Yes | No |
-| What the app does | Flags double-booking | Skips the double-booking check and labels the release |
+| What the app does | Flags double-booking | Skips the double-booking check and labels the release. Bookings stay visible. |
 
 You can record it in two places:
 
@@ -592,7 +592,7 @@ These are the things the app does not do, or does only roughly. Knowing them wil
 - **The feature-flag tick is a note.** The app does not know whether the flag exists, or whether it is on or off.
 - **Ephemeral is a note too.** The app does not create, start or delete environments, and cannot tell whether a temporary one really exists.
 - **Production cannot be ephemeral.**
-- **Marking an environment ephemeral hides its bookings from the checks and the timeline.** They are kept, and come back if you untick it.
+- **Bookings on an ephemeral environment are still drawn on the Environments view**, but they are not checked for clashes. Untick Ephemeral to check them again.
 - **Gates are the same for every Normal change to Production.** There are no gates for one team or one product only. Waive a gate that does not apply.
 - **The app does not run the checks behind a gate.** You record the result and where the evidence is. It does not open or verify the evidence.
 - **Removing a gate removes its results** from every release. Undo brings them back until you reload.
