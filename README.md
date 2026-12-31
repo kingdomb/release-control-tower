@@ -57,12 +57,19 @@ Built to demonstrate release-management practice: ITIL change classes, a minimum
 | ![What-if after dragging a release into a blackout](docs/screenshots/what-if-blackout.png) | ![Phone layout](docs/screenshots/phone.png) |
 | ![A milestone's path on the timeline, critical-path releases numbered](docs/screenshots/milestone-path.png) | ![Milestones dialog: status, spare time, critical path](docs/screenshots/milestones.png) |
 | ![Release details: spare time, and how much of it a freeze leaves usable](docs/screenshots/spare-time.png) | ![Weekly CAB agenda](docs/screenshots/cab-agenda.png) |
+| ![Needs attention: what is overdue or not ready this week](docs/screenshots/needs-attention.png) | ![Deployment strategy, feature flag and temporary environment on a release](docs/screenshots/deployment-and-flag.png) |
+| ![Release gates with a result and evidence for each](docs/screenshots/release-gates.png) | ![How a release went, and its post-release review](docs/screenshots/post-release-review.png) |
+| ![Set up: which environments are shared and which are ephemeral](docs/screenshots/setup-environments.png) | ![Set up: maintenance windows, blackouts and freezes](docs/screenshots/setup-windows.png) |
+| ![Set up: the gates every Normal change to Production must pass](docs/screenshots/setup-gates.png) | ![Import: rows ready, and rejected rows with the reason](docs/screenshots/import-review.png) |
+| ![DORA metrics compared by team](docs/screenshots/dora-by-team.png) | ![A data folder changed outside the app is refused, with a backup to restore](docs/screenshots/folder-protection.png) |
 
 ![DORA metrics: four tiles, weekly bar graph, and outcome pie charts for baseline and tracked periods](docs/screenshots/dora.png)
 
 ![UAT round: totals, journeys per release with results, and results still owed](docs/screenshots/uat.png)
 
 ![Readiness review: each release marked Ready, Check or Not ready on six lines, and what stands in the way](docs/screenshots/readiness.png)
+
+![User guide inside the app, opening with an A to Z index](docs/screenshots/guide-index.png)
 
 ## The eight checks
 
