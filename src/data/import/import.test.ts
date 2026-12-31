@@ -220,6 +220,35 @@ describe('import: milestones', () => {
     ]);
   });
 
+  it('an update keeps everything the file does not give', () => {
+    const first = runCsv('id,title,team,product,environment,start,end,change_class,status,config_items,milestone,milestone_due,description,rollback_plan,test_plan\nR1,Orders 2.4,Orders,Orders API,prod,2026-03-10 09:00,2026-03-10 11:00,normal,approved,Orders DB,Go-live,2026-03-12,Refunds,Redeploy,Smoke').dataset;
+    const recorded = {
+      strategy: 'canary' as const, featureFlag: true, featureFlagName: 'refunds', ephemeral: true, gates: { sec: { status: 'passed' as const, reference: 'SEC-1' } },
+      uatSignedOffBy: 'Sam', uatSignedOffOn: '2026-03-09', workStartedAt: '2026-03-01T09:00:00.000Z', failed: true, restoredAt: '2026-03-10T17:00:00.000Z', reviewedOn: '2026-03-11', reviewLessons: 'L', reviewActions: 'A',
+    };
+    const base = { ...first, releases: first.releases.map((r) => ({ ...r, ...recorded })), uatJourneys: [{ id: 'u1', releaseId: 'R1', name: 'Refund an order', tester: 'Sam', result: 'pass' as const }] };
+
+    // Only the required columns, with a new time.
+    const moved = runCsv('id,title,team,product,environment,start,end\nR1,Orders 2.4,Orders,Orders API,prod,2026-03-11 09:00,2026-03-11 11:00', { mode: 'add', base }).dataset;
+    expect(moved.releases).toHaveLength(1);
+    expect(moved.releases[0]).toEqual({ ...base.releases[0], startAt: '2026-03-11T13:00:00.000Z', endAt: '2026-03-11T15:00:00.000Z' });
+    expect(moved.changeRequests).toEqual(base.changeRequests);
+    expect(moved.uatJourneys).toEqual(base.uatJourneys);
+
+    // Blank cells change nothing; filled cells do.
+    const part = runCsv('id,title,team,product,environment,start,end,change_class,status,config_items,milestone,rollback_plan,test_plan\nR1,Orders 2.4,Orders,Orders API,prod,2026-03-10 09:00,2026-03-10 11:00,,completed,,,,Contract tests', { mode: 'add', base }).dataset;
+    expect(part.releases[0]).toEqual({ ...base.releases[0], status: 'completed' });
+    expect(part.changeRequests[0]).toMatchObject({ description: 'Refunds', rollbackPlan: 'Redeploy', testPlan: 'Contract tests' });
+  });
+
+  it('an update can turn a whole-day release into a timed one, and back', () => {
+    const day = runCsv('id,title,team,product,environment,start,end\nR1,T,A,B,prod,2026-03-10,2026-03-10').dataset;
+    expect(day.releases[0]!.allDay).toBe(true);
+    const timed = runCsv('id,title,team,product,environment,start,end\nR1,T,A,B,prod,2026-03-10 09:00,2026-03-10 10:00', { mode: 'add', base: day }).dataset;
+    expect(timed.releases[0]).not.toHaveProperty('allDay');
+    expect(runCsv('id,title,team,product,environment,start,end\nR1,T,A,B,prod,2026-03-10,2026-03-10', { mode: 'add', base: timed }).dataset.releases[0]!.allDay).toBe(true);
+  });
+
   it('reuses an existing milestone, and an update without the column keeps the link', () => {
     const first = runCsv([head, row('A', 'Launch', '2026-03-12T18:00Z')].join('\n')).dataset;
     const again = runCsv([head, row('B', 'Launch')].join('\n'), { mode: 'add', base: first });

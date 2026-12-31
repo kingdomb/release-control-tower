@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.3] - 2026-12-31
+
+### Fixed
+- **Updating a release by importing a file no longer wipes what was recorded in the app.** Gates,
+  UAT sign-off, deployment strategy, feature flag, ephemeral tick, outcome and review stay, and a
+  missing column or blank cell leaves the current value as it is. Before, a row with a matching ID
+  replaced the whole release.
+
+### Changed
+- Screenshots retaken, with eleven new ones for features that had none. Two were wrong: the
+  blackout picture showed a staging double-booking, and the UAT picture showed a finished round.
+
 ## [0.7.2] - 2026-12-29
 
 ### Added
@@ -262,6 +274,7 @@ First public release.
 - CI: lint, type-check, unit tests, build, Playwright end-to-end, layout QA at 14 widths, axe
   (WCAG 2.2 AA rules). Tag-only deploy to GitHub Pages with a live smoke test.
 
+[0.7.3]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.3
 [0.7.2]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.2
 [0.7.1]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.1
 [0.7.0]: https://github.com/kingdomb/release-control-tower/releases/tag/v0.7.0

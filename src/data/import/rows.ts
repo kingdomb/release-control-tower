@@ -114,6 +114,8 @@ export function importRows(
     milestoneName: string;
     /** Due instant given on this row, if any. */
     milestoneDue: number | null;
+    /** Whether the row itself gave a change class and a status, rather than getting the default. */
+    given: { changeClass: boolean; status: boolean };
     teamName: string;
     productName: string;
     envKind: EnvironmentKind;
@@ -215,6 +217,7 @@ export function importRows(
       cis: split(get(row, 'configItems')),
       milestoneName,
       milestoneDue,
+      given: { changeClass: !!classRaw, status: !!statusRaw },
       teamName: team,
       productName: product,
       envKind: envKind!,
@@ -304,18 +307,32 @@ export function importRows(
     }
 
     const existing = p.release.id && opts.mode === 'add' ? ds.releases.findIndex((r) => r.id === p.release.id) : -1;
-    // An update from a file with no milestone column leaves the release's milestone as it was.
-    if (!mapping.milestone && existing >= 0) milestoneId = ds.releases[existing]!.milestoneId;
     const id = existing >= 0 ? p.release.id : p.release.id && !releaseIds.has(p.release.id) ? p.release.id : uniqueId(`imp-${slug(p.release.title)}`, releaseIds);
     releaseIds.add(id);
-    const release: Release = { ...p.release, id, productId: product.id, environmentId: env.id, configItemIds: cis.length ? cis : undefined, milestoneId };
+    // An update changes only what the row gives. Anything recorded in the app that a file has no
+    // column for (gates, UAT sign-off, strategy, flag, outcome, review) stays, and so does the
+    // current value of any cell left blank.
+    const old = existing >= 0 ? ds.releases[existing]! : undefined;
+    const release: Release = {
+      ...old,
+      ...p.release,
+      id,
+      productId: product.id,
+      environmentId: env.id,
+      changeClass: old && !p.given.changeClass ? old.changeClass : p.release.changeClass,
+      status: old && !p.given.status ? old.status : p.release.status,
+      configItemIds: cis.length ? cis : old?.configItemIds,
+      milestoneId: milestoneId ?? old?.milestoneId,
+    };
     if (!release.allDay) delete release.allDay;
     if (!release.milestoneId) delete release.milestoneId;
     if (!release.configItemIds) delete release.configItemIds;
     if (existing >= 0) ds.releases[existing] = release;
     else ds.releases.push(release);
+    const oldRequest = old ? ds.changeRequests.find((c) => c.releaseId === id) : undefined;
+    const filled = Object.fromEntries(Object.entries(p.cr).filter(([, text]) => text)) as Partial<typeof p.cr>;
     ds.changeRequests = ds.changeRequests.filter((c) => c.releaseId !== id);
-    ds.changeRequests.push({ releaseId: id, ...p.cr });
+    ds.changeRequests.push({ ...p.cr, ...oldRequest, ...filled, releaseId: id });
     p.release.id = id;
   }
 

@@ -822,6 +822,9 @@ What importing does:
 
 - Teams, products and systems named in the file are created if they do not exist yet. Names are matched ignoring capital letters, so "Checkout" and "checkout" are the same team, but "Checkout team" would be a new one.
 - With **Add**, a row whose `id` matches an existing release updates that release. Rows without an `id` are added as new.
+- An update changes only what the file gives. A column that is missing, or a cell left blank, leaves the current value as it is. Gates, UAT results and sign-off, deployment strategy, feature flag, outcome and review are never touched by a schedule file.
+- That also means a file cannot empty a field. To clear one, open the release and clear it there.
+- A release you added on screen has an `id` made by the app. A file with a different `id` for it adds a second copy.
 - With **Replace**, everything you had is removed first. Undo brings it back.
 - Imported releases are checked like any others, so new conflicts may appear.
 
